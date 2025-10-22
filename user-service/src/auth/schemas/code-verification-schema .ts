@@ -1,0 +1,21 @@
+import { z } from 'zod';
+
+export const sourceQuerySchema = z.enum(['driver', 'admin'] as const, {
+  error: "Invalid source. Must be either 'system' or 'admin'",
+});
+
+export const phoneNumberSchema = z.object({
+  phoneNumber: z
+    .string()
+    .regex(/^\+251\d{9}$/, 'Invalid phone number format. Use +2519XXXXXXXX'),
+});
+
+export const verifyCodeSchema = z.object({
+  id: z.preprocess(
+    (val) => Number(val),
+    z.number().refine((val) => !isNaN(val), {
+      message: 'Id must be a number',
+    }),
+  ),
+  code: z.string().regex(/^\d{4}$/, 'Code must be exactly 4 digits'),
+});
