@@ -17,6 +17,24 @@ private async hashCode(plain: string) {
 }
 
 async generateUserRequestedCode(phoneNumber: string, ttlMinutes = 1) {
+
+  const existing = await this.prisma.verificationCodes.findFirst({
+    where: {
+      phoneNumber,
+      expiresAt: { gt: new Date() },
+    },
+  });
+
+  if (existing) {
+    const remainingSeconds = Math.ceil(
+      (existing.expiresAt.getTime() - Date.now()) / 1000,
+    );
+    return {
+      ok: false,
+      message: `A code has already been sent. Please wait ${remainingSeconds} seconds before requesting another.`,
+    };
+  }
+
   const code = Math.floor(1000 + Math.random() * 9000).toString();
   const codeHash = await this.hashCode(code);
   const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);

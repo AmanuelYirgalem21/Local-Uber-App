@@ -7,7 +7,7 @@ export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
-  constructor(config: ConfigService) {
+  constructor(private readonly config: ConfigService) {
     super({
       datasources: {
         db: { url: config.get<string>('DATABASE_URL') },

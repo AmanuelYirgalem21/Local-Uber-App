@@ -15,7 +15,7 @@ export class AuthController {
   @Post('create-code')
   async createCode(
     @Body(new ZodValidationPipe(phoneNumberSchema)) body: z.infer<typeof phoneNumberSchema>,
-    @Query(new ZodValidationPipe(sourceQuerySchema)) query: z.infer<typeof sourceQuerySchema>,
+    @Query('source', new ZodValidationPipe(sourceQuerySchema)) query: z.infer<typeof sourceQuerySchema>,
   ) {
     if (query === 'driver') {
       return this.authService.generateUserRequestedCode(body.phoneNumber);

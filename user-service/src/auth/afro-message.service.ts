@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
+import { ConfigService } from '@nestjs/config';
 
 interface AfroMessageResponse {
   acknowledge: 'success' | 'error';
@@ -8,12 +9,21 @@ interface AfroMessageResponse {
 
 @Injectable()
 export class AfroMessageService {
-  private readonly baseUrl = 'https://api.afromessage.com/api/send';
-  private readonly token = process.env.AFRO_MESSAGE_TOKEN; // YOUR_TOKEN
-  private readonly identifierId = process.env.AFRO_IDENTIFIER_ID; // YOUR_IDENTIFIER_ID
-  private readonly senderName = process.env.AFRO_SENDER_NAME; // YOUR_SENDER_NAME
+  private readonly baseUrl: string;
+  private readonly token: string;
+  private readonly identifierId: string;
+  private readonly senderName: string;
 
-  constructor() {}
+  constructor(private readonly config: ConfigService) {
+    this.baseUrl = 'https://api.afromessage.com/api/send';
+    this.token = this.config.get<string>('AFRO_MESSAGE_TOKEN', '');
+    this.identifierId = this.config.get<string>('AFRO_IDENTIFIER_ID', '');
+    this.senderName = this.config.get<string>('AFRO_SENDER_NAME', '');
+
+    if (!this.token || !this.identifierId || !this.senderName) {
+      throw new Error('Missing required AfroMessage environment variables.');
+    }
+  }
 
   async sendSms(
     phoneNumber: string,
@@ -21,7 +31,9 @@ export class AfroMessageService {
     callbackUrl = '',
   ): Promise<any> {
     // Build URL with query parameters (like Python string formatting)
-    const url = `${this.baseUrl}?from=${encodeURIComponent(this.identifierId)}&sender=${encodeURIComponent(this.senderName)}&to=${encodeURIComponent(phoneNumber)}&message=${encodeURIComponent(message)}&callback=${encodeURIComponent(callbackUrl)}`;
+    // const url = `${this.baseUrl}?from=${encodeURIComponent(this.identifierId)}&sender=${encodeURIComponent(this.senderName)}&to=${encodeURIComponent(phoneNumber)}&message=${encodeURIComponent(message)}&callback=${encodeURIComponent(callbackUrl)}`;
+
+    const url = 'https://api.afromessage.com/api/send?from=&sender=&to=%2B2514426078&message=1234&callback=&template=0'
 
     try {
       // Make GET request

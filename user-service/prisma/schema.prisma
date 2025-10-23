@@ -6,7 +6,7 @@
 
 generator client {
   provider = "prisma-client-js"
-  output   = "../generated/prisma"
+  // output   = "../generated/prisma"
 }
 
 datasource db {
@@ -20,7 +20,7 @@ enum IssuedBy {
   admin
 }
 
-model verificationCodes {
+model VerificationCodes {
   id          Int       @id @default(autoincrement())
   phoneNumber String
   code        String     // encrypted/hashed
