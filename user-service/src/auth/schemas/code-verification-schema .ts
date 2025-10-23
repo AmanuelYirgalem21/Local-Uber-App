@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-export const sourceQuerySchema = z.enum(['driver', 'admin'] as const, {
-  error: "Invalid source. Must be either 'system' or 'admin'",
-});
+// export const sourceQuerySchema = z.enum(['driver', 'admin'] as const, {
+//   error: "Invalid source. Must be either 'system' or 'admin'",
+// });
 
 export const phoneNumberSchema = z.object({
   phoneNumber: z

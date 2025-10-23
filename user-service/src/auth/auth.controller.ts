@@ -1,7 +1,6 @@
 import { Controller, Post, Body, Query, UsePipes } from '@nestjs/common';
 import {
   phoneNumberSchema,
-  sourceQuerySchema,
   verifyCodeSchema,
 } from './schemas/code-verification-schema ';
 import { AuthService } from './auth.service';
@@ -12,16 +11,12 @@ import { z } from 'zod';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Post('create-code')
-  async createCode(
+  @Post('send-code')
+  async sendCode(
     @Body(new ZodValidationPipe(phoneNumberSchema)) body: z.infer<typeof phoneNumberSchema>,
-    @Query('source', new ZodValidationPipe(sourceQuerySchema)) query: z.infer<typeof sourceQuerySchema>,
   ) {
-    if (query === 'driver') {
-      return this.authService.generateUserRequestedCode(body.phoneNumber);
-    } else {
-      return this.authService.generateAdminRequestedCode(body.phoneNumber);
-    }
+      return this.authService.sendUserRequestedCode(body.phoneNumber);
+
   }
 
   @Post('verify')
