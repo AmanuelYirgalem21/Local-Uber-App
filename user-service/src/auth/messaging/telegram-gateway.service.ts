@@ -37,15 +37,15 @@ export class TelegramGatewayService {
 
   async sendVerificationCode(
     phoneNumber: string,
-    codeLength: number = 4,
-    ttl: number = 60,
+    code: string,
+    ttl: number,
   ): Promise<TelegramVerificationResponse['result']> {
 
       const response = await axios.post<TelegramVerificationResponse>(
         this.baseUrl,
         {
           phone_number: phoneNumber,
-          code_length: codeLength,
+          code:code,
           ttl,
         },
         {
@@ -59,8 +59,6 @@ export class TelegramGatewayService {
 
     if (response.status === 200) {
       if (response.data.ok && response.data.result) {
-        throw new Error(response.data.error || 'Telegram Gateway API error');
-
         console.log(response.data);
         return response.data.result;
       } else {

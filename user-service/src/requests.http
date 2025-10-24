@@ -1,0 +1,18 @@
+### Send manual code via your NestJS server
+POST http://localhost:3000/auth/send-code?source=driver
+Content-Type: application/json
+
+{
+  "phoneNumber": "+251953029948"
+}
+
+
+### Verify user code
+POST http://localhost:3000/auth/verify-code
+Content-Type: application/json
+
+{
+  "phoneNumber": "+251953029948",
+  "code": "3063"
+}
+

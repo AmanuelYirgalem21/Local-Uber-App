@@ -3,6 +3,8 @@ import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { ScheduleModule } from '@nestjs/schedule';
+
 
 
 @Module({
@@ -10,8 +12,8 @@ import { UsersModule } from './users/users.module';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: `.env.${process.env.NODE_ENV || 'development'}`, 
-    }), 
-    PrismaModule, AuthModule, UsersModule,
+    }),  
+    ScheduleModule.forRoot(), PrismaModule, AuthModule, UsersModule
   ],
 })
 export class AppModule {}

@@ -22,9 +22,12 @@ enum IssuedBy {
 
 model VerificationCodes {
   id          Int       @id @default(autoincrement())
-  phoneNumber String
-  code        String     // encrypted/hashed
-  issuedBy    IssuedBy   @default(self)
+  phoneNumber String    @unique
+  code        String
+  issuedBy    IssuedBy  @default(self)
   expiresAt   DateTime
-  createdAt   DateTime   @default(now())
+  createdAt   DateTime  @default(now())
 }
+
+
+
