@@ -4,6 +4,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { CleanupTaskService } from './common/utilities/cleanup-task.service';
 
 
 
@@ -15,5 +16,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     }),  
     ScheduleModule.forRoot(), PrismaModule, AuthModule, UsersModule
   ],
+  providers: [ CleanupTaskService],
+
 })
 export class AppModule {}

@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AfroMessageService } from './messaging/afro-message.service';
 import { TelegramGatewayService } from './messaging/telegram-gateway.service';
+import { JwtUtils, AccessTokenPayload  } from './utils/jwt.utils';
+import { ConfigService } from '@nestjs/config';
 import * as bcrypt from "bcrypt";
+import ms from 'ms';
 
 
 
@@ -12,6 +15,8 @@ export class AuthService {
     private prisma: PrismaService,
     private afroService: AfroMessageService,
     private telegramService: TelegramGatewayService,
+    private jwtUtils: JwtUtils,
+    private config: ConfigService
   ) {}
   
   private async hashCode(plain: string) {
@@ -86,7 +91,7 @@ async sendUserRequestedCode(phoneNumber: string, ttlMinutes = 3) {
 async generateAdminRequestedCode(phoneNumber: string){}
 
 
-async verifyCode(phoneNumber: string, code: string) {
+async verifyCode(phoneNumber: string, code: string, deviceId: string) {
   const record = await this.prisma.verificationCodes.findUnique({
     where: { phoneNumber },
   });
@@ -104,6 +109,78 @@ async verifyCode(phoneNumber: string, code: string) {
   await this.prisma.verificationCodes.delete({
     where: { id: record.id },
   });
-  return { ok: true, message: 'Phone number verified successfully.' };
+
+  let driver = await this.prisma.driverInfo.findUnique({
+    where: { phoneNumber: record.phoneNumber },
+  });
+  
+  if (!driver) {
+    driver = await this.prisma.driverInfo.create({
+      data: {
+        phoneNumber: record.phoneNumber,
+        activeDevices: [deviceId],
+      },
+    });
+  } else{
+    if (!driver.activeDevices.includes(deviceId)) {
+      driver = await this.prisma.driverInfo.update({
+        where: { phoneNumber },
+        data: {
+          activeDevices: {
+            push: deviceId,
+          }
+        }
+      })
+
+    }
+
+  }
+  
+  const payload = { driverId: driver.id, deviceId };
+  const accessToken = this.jwtUtils.generateAccessToken(payload);
+  const refreshToken = this.jwtUtils.generateRefreshToken(payload);
+  
+  const expiresIn = this.config.get<string>('JWT_REFRESH_EXPIRE', '7d');
+  const expiresAt = new Date(Date.now() + ms(expiresIn));
+  
+await this.prisma.refreshToken.upsert({
+  where: {
+    driverId_deviceId: { driverId: driver.id, deviceId },
+  },
+  update: {
+    token: refreshToken,
+    expiresAt,
+    revoked: false,
+  },
+  create: {
+    driverId: driver.id,
+    deviceId,
+    token: refreshToken,
+    expiresAt,
+  },
+});
+  
+  return { ok: true, message: 'Phone verified.', driver, accessToken, refreshToken };
+
 }
+
+  async refreshAccessToken(refreshToken: string) {
+    const payload = this.jwtUtils.verifyRefreshToken(refreshToken);
+    if (!payload) throw new Error('Invalid refresh token');
+
+    const tokenRecord = await this.prisma.refreshToken.findUnique({ where: { token: refreshToken } });
+    if (!tokenRecord) throw new Error('Refresh token not found');
+
+    const newAccessToken = this.jwtUtils.generateAccessToken(payload);
+    const newRefreshToken = this.jwtUtils.generateRefreshToken(payload);
+
+    await this.prisma.refreshToken.update({
+      where: { token: refreshToken },
+      data: { token: newRefreshToken },
+    });
+
+    return { accessToken: newAccessToken, refreshToken: newRefreshToken };
+  }
+
+
 }

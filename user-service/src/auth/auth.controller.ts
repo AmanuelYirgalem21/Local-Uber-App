@@ -24,11 +24,16 @@ export class AuthController {
     }
 
   }
+  
+  @Post('refresh')
+  async refresh(@Body('refreshToken') refreshToken: string) {
+    return this.authService.refreshAccessToken(refreshToken);
+  }
 
   @Post('verify-code')
   async verify(
     @Body(new ZodValidationPipe(verifyCodeSchema)) body: z.infer<typeof verifyCodeSchema>,
   ) {
-    return this.authService.verifyCode(body.phoneNumber, body.code);
+    return this.authService.verifyCode(body.phoneNumber, body.code, body.deviceId);
   }
 }

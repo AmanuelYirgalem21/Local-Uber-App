@@ -20,14 +20,71 @@ enum IssuedBy {
   admin
 }
 
+enum DriverStatus {
+  uninitialized
+  initialized
+  active
+  approved
+  suspended
+  agreed
+  completed
+  rejected
+  terminated
+  deleted
+}
+
+enum State {
+  offline
+  online
+}
+
+
 model VerificationCodes {
-  id          Int       @id @default(autoincrement())
+  id          String    @id @default(uuid())
   phoneNumber String    @unique
   code        String
   issuedBy    IssuedBy  @default(self)
   expiresAt   DateTime
   createdAt   DateTime  @default(now())
 }
+
+
+model DriverInfo {
+  id                   String        @id @default(uuid())
+  phoneNumber          String        @unique
+  state                State         @default(offline)
+  marketingEmail       Boolean?
+  status               DriverStatus  @default(uninitialized)
+  activeDevices        String[]      @default([])
+  fullName             String?       @db.VarChar(100)
+  driverLicenseNumber  String?       @db.VarChar(50)
+  emergencyPhoneNumber String?      
+  photo                String?       @db.VarChar(255)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  rejectionReason      String?     
+
+  refreshTokens RefreshToken[]
+  
+
+}
+
+
+model RefreshToken {
+  id         String       @id @default(uuid())
+  driverId   String
+  deviceId   String
+  token      String       @unique
+  expiresAt  DateTime
+  revoked    Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+
+  // Relation to DriverInfo
+  driver     DriverInfo   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@unique([driverId, deviceId]) // ensures one token per device
+}
+
 
 
 

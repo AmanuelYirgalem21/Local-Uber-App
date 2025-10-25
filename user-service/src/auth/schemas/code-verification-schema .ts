@@ -22,5 +22,9 @@ export const phoneNumberSchema = z.object({
 
 export const verifyCodeSchema = phoneNumberSchema.extend({
   code: z.string().regex(/^\d{4}$/, 'Code must be exactly 4 digits'),
+  deviceId: z
+  .string()
+  .min(1, 'Device ID is required')
+  .max(20, 'Device ID must not exceed 20 characters'),
 });
 

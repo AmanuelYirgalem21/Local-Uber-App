@@ -3,7 +3,7 @@ POST http://localhost:3000/auth/send-code?source=driver
 Content-Type: application/json
 
 {
-  "phoneNumber": "+251953029948"
+  "phoneNumber": "+251919546470"
 }
 
 
@@ -12,7 +12,15 @@ POST http://localhost:3000/auth/verify-code
 Content-Type: application/json
 
 {
-  "phoneNumber": "+251953029948",
-  "code": "3063"
+  "phoneNumber": "+251919546470",
+  "code": "7187",
+  "deviceId":"sjcdscbdsjbcj"
 }
 
+### Refresh Token
+POST http://localhost:3000/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6ImVkMmRkOGE5LWM1NTUtNDZlOC05N2Y5LTk3MDMwMjQ4ZGIxZiIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTQxNDAyNSwiZXhwIjoxNzYyMDE4ODI1fQ.0b2WRjOgqhjBsOSS7IcPb6N20htUE2nnCZA4fKzhcuA"
+}
