@@ -1,10 +1,11 @@
 import jwt from 'jsonwebtoken';
 import { ConfigService } from '@nestjs/config';
 import { Injectable } from '@nestjs/common';
+import { randomBytes } from 'crypto';
+
 
 export interface AccessTokenPayload {
   driverId: string;
-  deviceId: string;
 }
 
 @Injectable()
@@ -18,12 +19,9 @@ export class JwtUtils {
     return jwt.sign(payload, secret, { expiresIn });
   }
   
-  generateRefreshToken(payload: AccessTokenPayload): string {
-    const secret = this.config.get<string>('JWT_REFRESH_SECRET');
-    const expiresIn = this.config.get<string>('JWT_REFRESH_EXPIRE', '7d');
-    return jwt.sign(payload, secret, { expiresIn });
+  generateRefreshToken(): string {
+    return randomBytes(64).toString('hex');
 }
-
 
   verifyAccessToken(token: string): AccessTokenPayload | null {
     try {
@@ -34,13 +32,4 @@ export class JwtUtils {
     }
   }
   
-  verifyRefreshToken(token: string): AccessTokenPayload | null {
-    try {
-        console.log(token);
-        const secret = this.config.get<string>('JWT_REFRESH_SECRET');
-        return jwt.verify(token, secret) as AccessTokenPayload;
-    } catch {
-        return null;
-    }
-}
 }

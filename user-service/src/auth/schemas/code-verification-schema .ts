@@ -10,15 +10,6 @@ export const phoneNumberSchema = z.object({
     .regex(/^\+251\d{9}$/, 'Invalid phone number format. Use +2519XXXXXXXX'),
 });
 
-// export const verifyCodeSchema = z.object({
-//   id: z.preprocess(
-//     (val) => Number(val),
-//     z.number().refine((val) => !isNaN(val), {
-//       message: 'Id must be a number',
-//     }),
-//   ),
-//   code: z.string().regex(/^\d{4}$/, 'Code must be exactly 4 digits'),
-// });
 
 export const verifyCodeSchema = phoneNumberSchema.extend({
   code: z.string().regex(/^\d{4}$/, 'Code must be exactly 4 digits'),
@@ -28,3 +19,16 @@ export const verifyCodeSchema = phoneNumberSchema.extend({
   .max(20, 'Device ID must not exceed 20 characters'),
 });
 
+
+export const refreshTokenSchema = z.object({
+  driverId: z
+    .string()
+    .uuid('Invalid driver ID format'),
+  deviceId: z
+    .string()
+    .min(1, 'Device ID is required')
+    .max(20, 'Device ID must not exceed 20 characters'),
+  refreshToken: z
+    .string()
+    .min(1, 'Refresh token is required'),
+});

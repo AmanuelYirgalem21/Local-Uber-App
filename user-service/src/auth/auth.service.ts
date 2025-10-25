@@ -23,6 +23,32 @@ export class AuthService {
     const salt = await bcrypt.genSalt(10);
     return bcrypt.hash(plain, salt);
   }
+  
+  private async generateAndStoreRefreshToken(driverId: string, deviceId: string) {
+    const refreshToken = this.jwtUtils.generateRefreshToken();
+    const refreshTokenHash = await this.hashCode(refreshToken);
+    
+    const expiresIn = this.config.get<string>('JWT_REFRESH_EXPIRE', '7d');
+    const expiresAt = new Date(Date.now() + ms(expiresIn));
+    
+    await this.prisma.refreshToken.upsert({
+      where: {
+        driverId_deviceId: { driverId, deviceId },
+      },
+      update: {
+        token: refreshTokenHash,
+        expiresAt,
+        revoked: false,
+      },
+      create: {
+        driverId: driverId,
+        deviceId,
+        token: refreshTokenHash,
+        expiresAt,
+      },
+    });
+    return refreshToken;
+  }
 
 
 async sendUserRequestedCode(phoneNumber: string, ttlMinutes = 3) {
@@ -136,51 +162,28 @@ async verifyCode(phoneNumber: string, code: string, deviceId: string) {
 
   }
   
-  const payload = { driverId: driver.id, deviceId };
-  const accessToken = this.jwtUtils.generateAccessToken(payload);
-  const refreshToken = this.jwtUtils.generateRefreshToken(payload);
-  
-  const expiresIn = this.config.get<string>('JWT_REFRESH_EXPIRE', '7d');
-  const expiresAt = new Date(Date.now() + ms(expiresIn));
-  
-await this.prisma.refreshToken.upsert({
-  where: {
-    driverId_deviceId: { driverId: driver.id, deviceId },
-  },
-  update: {
-    token: refreshToken,
-    expiresAt,
-    revoked: false,
-  },
-  create: {
-    driverId: driver.id,
-    deviceId,
-    token: refreshToken,
-    expiresAt,
-  },
-});
+  const accessToken = this.jwtUtils.generateAccessToken({ driverId: driver.id });
+  const refreshToken = await this.generateAndStoreRefreshToken(driver.id, deviceId);
   
   return { ok: true, message: 'Phone verified.', driver, accessToken, refreshToken };
 
 }
 
-  async refreshAccessToken(refreshToken: string) {
-    const payload = this.jwtUtils.verifyRefreshToken(refreshToken);
-    if (!payload) throw new Error('Invalid refresh token');
+async refreshAccessToken(driverId: string, deviceId: string, refreshToken: string) {
+  const tokenRecord = await this.prisma.refreshToken.findUnique({
+    where: { driverId_deviceId: { driverId, deviceId } },
+  });
 
-    const tokenRecord = await this.prisma.refreshToken.findUnique({ where: { token: refreshToken } });
-    if (!tokenRecord) throw new Error('Refresh token not found');
+  if (!tokenRecord) throw new Error('Refresh token not found');
 
-    const newAccessToken = this.jwtUtils.generateAccessToken(payload);
-    const newRefreshToken = this.jwtUtils.generateRefreshToken(payload);
+  const isValid = await bcrypt.compare(refreshToken, tokenRecord.token);
+  if (!isValid) throw new Error('Invalid refresh token');
 
-    await this.prisma.refreshToken.update({
-      where: { token: refreshToken },
-      data: { token: newRefreshToken },
-    });
+  const newAccessToken = this.jwtUtils.generateAccessToken({ driverId });
+  const newRefreshToken = await this.generateAndStoreRefreshToken(driverId, deviceId);
 
-    return { accessToken: newAccessToken, refreshToken: newRefreshToken };
-  }
+  return { accessToken: newAccessToken, refreshToken: newRefreshToken };
+}
 
 
 }

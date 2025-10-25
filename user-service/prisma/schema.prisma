@@ -77,12 +77,11 @@ model RefreshToken {
   token      String       @unique
   expiresAt  DateTime
   revoked    Boolean      @default(false)
-  createdAt  DateTime     @default(now())
 
-  // Relation to DriverInfo
+
   driver     DriverInfo   @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
-  @@unique([driverId, deviceId]) // ensures one token per device
+  @@unique([driverId, deviceId])
 }
 
 
