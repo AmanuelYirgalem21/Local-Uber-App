@@ -3,8 +3,7 @@ import {
   phoneNumberSchema,
   verifyCodeSchema,
   sourceQuerySchema,
-  refreshTokenSchema
-} from './schemas/code-verification-schema ';
+  refreshTokenSchema } from './schemas/auth-schema ';  
 import { AuthService } from './auth.service';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
 import { z } from 'zod';
@@ -26,12 +25,16 @@ export class AuthController {
 
   }
 
+
   
   @Post('refresh')
   async refresh(
     @Body(new ZodValidationPipe(refreshTokenSchema))body: z.infer<typeof refreshTokenSchema>,) {
     return this.authService.refreshAccessToken(body.driverId, body.deviceId, body.refreshToken);
   }
+
+
+  
 
   @Post('verify-code')
   async verify(

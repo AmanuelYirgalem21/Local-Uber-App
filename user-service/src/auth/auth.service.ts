@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AfroMessageService } from './messaging/afro-message.service';
 import { TelegramGatewayService } from './messaging/telegram-gateway.service';
-import { JwtUtils, AccessTokenPayload  } from './utils/jwt.utils';
+import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { v4 as uuidv4} from 'uuid';
 import * as bcrypt from "bcrypt";
 import ms from 'ms';
 
@@ -15,7 +16,7 @@ export class AuthService {
     private prisma: PrismaService,
     private afroService: AfroMessageService,
     private telegramService: TelegramGatewayService,
-    private jwtUtils: JwtUtils,
+    private jwtService: JwtService,
     private config: ConfigService
   ) {}
   
@@ -24,50 +25,54 @@ export class AuthService {
     return bcrypt.hash(plain, salt);
   }
   
-  private async generateAndStoreRefreshToken(driverId: string, deviceId: string) {
-    const refreshToken = this.jwtUtils.generateRefreshToken();
+  async generateAndStoreRefreshToken(driverId: string, deviceId: string) {
+    const existing = await this.prisma.refreshToken.findUnique({
+      where: { driverId_deviceId: { driverId, deviceId } },
+    });
+    
+    if (existing?.revoked) {
+      throw new Error('You are not allowed to log in from this device.');
+    }
+    const refreshToken = uuidv4();
     const refreshTokenHash = await this.hashCode(refreshToken);
     
     const expiresIn = this.config.get<string>('JWT_REFRESH_EXPIRE', '7d');
     const expiresAt = new Date(Date.now() + ms(expiresIn));
     
     await this.prisma.refreshToken.upsert({
-      where: {
-        driverId_deviceId: { driverId, deviceId },
-      },
+      where: { driverId_deviceId: { driverId, deviceId } },
       update: {
         token: refreshTokenHash,
         expiresAt,
         revoked: false,
       },
       create: {
-        driverId: driverId,
+        driverId,
         deviceId,
         token: refreshTokenHash,
         expiresAt,
       },
     });
+    
     return refreshToken;
   }
 
 
+
 async sendUserRequestedCode(phoneNumber: string, ttlMinutes = 3) {
   const existing = await this.prisma.verificationCodes.findFirst({
-    where: {
-      phoneNumber,
-      expiresAt: { gt: new Date() },
-    },
+    where: { phoneNumber },
+    orderBy: { createdAt: 'desc' },
   });
   
   if (existing) {
-    const remainingSeconds = Math.ceil(
-      (existing.expiresAt.getTime() - Date.now()) / 1000,
-    );
-    return {
-      ok: false,
-      message: `A code has already been sent. Please wait ${remainingSeconds} seconds before requesting another.`,
-    };
-  }
+    const remaining = 60 - Math.floor((Date.now() - existing.createdAt.getTime()) / 1000);
+    if (remaining > 0)
+      return {
+    ok: false,
+    message: `Please wait ${remaining} seconds before requesting another code.`,
+  };
+}
 
   const ttl = ttlMinutes * 60 ;
   const code = Math.floor(1000 + Math.random() * 9000).toString();
@@ -145,6 +150,7 @@ async verifyCode(phoneNumber: string, code: string, deviceId: string) {
       data: {
         phoneNumber: record.phoneNumber,
         activeDevices: [deviceId],
+        status: 'initialized',
       },
     });
   } else{
@@ -162,14 +168,27 @@ async verifyCode(phoneNumber: string, code: string, deviceId: string) {
 
   }
   
-  const accessToken = this.jwtUtils.generateAccessToken({ driverId: driver.id });
+  const accessToken = this.jwtService.signAsync({ driverId: driver.id });
   const refreshToken = await this.generateAndStoreRefreshToken(driver.id, deviceId);
-  
-  return { ok: true, message: 'Phone verified.', driver, accessToken, refreshToken };
+
+  return {
+    ok: true,
+    message: 'Phone verified.',
+    driver: {
+      id: driver.id,
+      status: driver.status,
+      ...(driver.rejectionReason && { rejectionReason: driver.rejectionReason })
+    },
+    accessToken,
+    refreshToken,
+  };
 
 }
 
+
+
 async refreshAccessToken(driverId: string, deviceId: string, refreshToken: string) {
+  
   const tokenRecord = await this.prisma.refreshToken.findUnique({
     where: { driverId_deviceId: { driverId, deviceId } },
   });
@@ -179,11 +198,21 @@ async refreshAccessToken(driverId: string, deviceId: string, refreshToken: strin
   const isValid = await bcrypt.compare(refreshToken, tokenRecord.token);
   if (!isValid) throw new Error('Invalid refresh token');
 
-  const newAccessToken = this.jwtUtils.generateAccessToken({ driverId });
+  console.log(tokenRecord);
+    
+  if (tokenRecord.revoked)
+    throw new Error('You are not allowed to log in from this device.');
+  
+  if (tokenRecord.expiresAt < new Date())
+    throw new Error('Refresh token has expired. Please log in again.');
+  
+  const newAccessToken = this.jwtService.signAsync({ driverId });
   const newRefreshToken = await this.generateAndStoreRefreshToken(driverId, deviceId);
+  
+  return { driverId, accessToken: newAccessToken, refreshToken: newRefreshToken };
 
-  return { accessToken: newAccessToken, refreshToken: newRefreshToken };
 }
+
 
 
 }

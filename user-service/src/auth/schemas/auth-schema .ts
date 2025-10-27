@@ -22,8 +22,7 @@ export const verifyCodeSchema = phoneNumberSchema.extend({
 
 export const refreshTokenSchema = z.object({
   driverId: z
-    .string()
-    .uuid('Invalid driver ID format'),
+    .uuid({ message: 'Invalid user ID' }),
   deviceId: z
     .string()
     .min(1, 'Device ID is required')
