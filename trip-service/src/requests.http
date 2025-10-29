@@ -1,0 +1,5 @@
+### Get Fares
+GET http://localhost:3001/fares
+Content-Type: application/json
+
+

@@ -45,33 +45,39 @@ export class AuthController {
   ) {
     return this.authService.verifyCode(body.phoneNumber, body.code, body.deviceId);
   }
-
-@UseGuards(JwtAuthGuard, StatusGuard)
-@Status('rejected', 'approved') 
-@Patch('activation-status')
-async activationStatus(@Request() request: any) {
-  const { id, status, rejectionReason } = request.user;
-
-  return this.authService.activationStatus(id, status, rejectionReason);
-}
-
-@UseGuards(JwtAuthGuard, StatusGuard)
-@Status('rejected', 'approved') 
-@Patch('activation-status/:id')
-async generateActivationCode(@Param('id') driverId: string) {
-  return this.authService.generateActivationCode(driverId)
-
-}
-
-
-@UseGuards(JwtAuthGuard, StatusGuard)
-@Status('approved') 
-@Patch('activate')
-async activate(
-  @Request() request: any, 
-  @Body('code') code: string) {
-    const { id } = request.user;
-    return this.authService.activate(id, code);
+  
+  
+  
+  
+  @UseGuards(JwtAuthGuard, StatusGuard)
+  @Status('rejected', 'approved') 
+  @Patch('activation-status')
+  async activationStatus(@Request() request: any) {
+    const { id, status, rejectionReason } = request.user;
+    return this.authService.activationStatus(id, status, rejectionReason);
+  }
+  
+  
+  
+  
+  
+  @UseGuards(JwtAuthGuard, StatusGuard)
+  @Status('rejected', 'approved') 
+  @Patch('activation-status/:id')
+  async generateActivationCode(@Param('id') driverId: string) {
+    return this.authService.generateActivationCode(driverId)
+  }
+  
+  
+  
+  @UseGuards(JwtAuthGuard, StatusGuard)
+  @Status('approved') 
+  @Patch('activate')
+  async activate(
+    @Request() request: any, 
+    @Body('code') code: string) {
+      const { id } = request.user;
+      return this.authService.activate(id, code);
 }
 
 

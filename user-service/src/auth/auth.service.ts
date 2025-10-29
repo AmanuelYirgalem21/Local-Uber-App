@@ -13,18 +13,28 @@ import * as bcrypt from "bcrypt";
 @Injectable()
 export class AuthService {
   constructor(
-    @Inject('TRIP_SERVICE') private tripClient: ClientProxy,
+    // @Inject('TRIP_SERVICE') private tripClient: ClientProxy,
     private prisma: PrismaService,
     private afroService: AfroMessageService,
     private telegramService: TelegramGatewayService,
     private jwtService: JwtService,
     private config: ConfigService
   ) {}
+
+
+
+
+
   
   private async hashCode(plain: string) {
     const salt = await bcrypt.genSalt(10);
     return bcrypt.hash(plain, salt);
   }
+
+
+
+
+
   
   async generateAndStoreRefreshToken(driverId: string, deviceId: string) {
     const existing = await this.prisma.refreshToken.findUnique({
@@ -37,8 +47,15 @@ export class AuthService {
     const refreshToken = uuidv4();
     const refreshTokenHash = await this.hashCode(refreshToken);
     
-    const expiresIn = this.config.get<string>('JWT_REFRESH_EXPIRE', '7d');
-    const expiresAt = new Date(Date.now() + `${expiresIn}d` );
+
+    const expiresInDays = parseInt(this.config.get<string>('JWT_REFRESH_EXPIRE') || '7');
+    console.log(expiresInDays);
+
+    const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
+    console.log(expiresAt);
+
+
+
 
     await this.prisma.refreshToken.upsert({
       where: { driverId_deviceId: { driverId, deviceId } },
@@ -57,6 +74,11 @@ export class AuthService {
     
     return refreshToken;
   }
+
+
+
+
+
 
 
 
@@ -105,7 +127,6 @@ async sendUserRequestedCode(phoneNumber: string, ttlMinutes = 3) {
       message: 'Sent through Telegram',
     };
   } catch (telegramErr: any) {
-    console.log(telegramErr);
     try {
       const smsResult = await this.afroService.sendVerficationCode( phoneNumber, code);
       return {
@@ -119,9 +140,27 @@ async sendUserRequestedCode(phoneNumber: string, ttlMinutes = 3) {
       };
     }
 }
+
+
 }
 
+
+
+
+
+
+
+
+
+
 async generateAdminRequestedCode(phoneNumber: string){}
+
+
+
+
+
+
+
 
 
 async verifyCode(phoneNumber: string, code: string, deviceId: string) {
@@ -151,26 +190,25 @@ async verifyCode(phoneNumber: string, code: string, deviceId: string) {
     driver = await this.prisma.driverInfo.create({
       data: {
         phoneNumber: record.phoneNumber,
-        activeDevices: [deviceId],
         status: 'initialized',
       },
     });
-  } else{
-    if (!driver.activeDevices.includes(deviceId)) {
-      driver = await this.prisma.driverInfo.update({
-        where: { phoneNumber },
-        data: {
-          activeDevices: {
-            push: deviceId,
-          }
-        }
-      })
-
-    }
-
+  }
+  const existingDevice = await this.prisma.driverDevice.findUnique({
+    where: { driverId_deviceId: { driverId: driver.id, deviceId: deviceId } },
+  });
+  
+  if (!existingDevice) {
+    await this.prisma.driverDevice.create({
+      data: {
+        driverId: driver.id,
+        deviceId: deviceId,
+        state: 'offline',
+      },
+    });
   }
   
-  const accessToken = this.jwtService.signAsync({ driverId: driver.id });
+  const accessToken = await this.jwtService.signAsync({ driverId: driver.id });
   const refreshToken = await this.generateAndStoreRefreshToken(driver.id, deviceId);
 
   return {
@@ -186,6 +224,11 @@ async verifyCode(phoneNumber: string, code: string, deviceId: string) {
   };
 
 }
+
+
+
+
+
 
 
 
@@ -208,12 +251,21 @@ async refreshAccessToken(driverId: string, deviceId: string, refreshToken: strin
   if (tokenRecord.expiresAt < new Date())
     throw new Error('Refresh token has expired. Please log in again.');
   
-  const newAccessToken = this.jwtService.signAsync({ driverId });
+  const newAccessToken = await this.jwtService.signAsync({ driverId });
   const newRefreshToken = await this.generateAndStoreRefreshToken(driverId, deviceId);
   
   return { driverId, accessToken: newAccessToken, refreshToken: newRefreshToken };
 
 }
+
+
+
+
+
+
+
+
+
 
 
 async activationStatus(driverId: string, status: string, rejectionReason?: string | null){
@@ -233,6 +285,15 @@ async activationStatus(driverId: string, status: string, rejectionReason?: strin
   }  
 
 }
+
+
+
+
+
+
+
+
+
 
 
 async generateActivationCode(driverId: string) {
@@ -312,6 +373,18 @@ async generateActivationCode(driverId: string) {
 
 
 }
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 async activate (driverId:string, code:string){

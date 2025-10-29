@@ -13,7 +13,7 @@ Content-Type: application/json
 
 {
   "phoneNumber": "+251919546470",
-  "code": "2002",
+  "code": "3771",
   "deviceId":"sjcdscbdsjbcj"
 }
 
@@ -22,7 +22,26 @@ POST http://localhost:3000/auth/refresh
 Content-Type: application/json
 
 {
-  "driverId":"ed2dd8a9-c555-46e8-97f9-97030248db1f",
+  "driverId":"dde3bd23-3901-446b-acaa-5380de4def8d",
   "deviceId":"sjcdscbdsjbcj",
-  "refreshToken":"e93f14f3c4f407d439f114668515d3d44dd5f65d2d62389841f19916f5f30ffddcddb511a08d3baffc80bde0e69d28b7d5accd95ba1370f65bef0cc5c39f0cf0"
+  "refreshToken":"13bdb5bb-41d3-4cdd-9bc2-6e6ebb507ed9"
 }
+
+
+
+### Agree
+PATCH http://localhost:3000/users/agreement
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6ImRkZTNiZDIzLTM5MDEtNDQ2Yi1hY2FhLTUzODBkZTRkZWY4ZCIsImlhdCI6MTc2MTc2OTIxMywiZXhwIjoxNzYxNzY5ODEzfQ.C7ycZ4QdG5jKQyHYaHG-ycksBM8ohA56k90lDbiqD5g
+
+{
+  "id" : "dde3bd23-3901-446b-acaa-5380de4def8d",
+  "agreed" : true,
+  "marketingEmail" : true
+}
+
+
+### Cancel
+DELETE  http://localhost:3000/users/cancel
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6ImRkZTNiZDIzLTM5MDEtNDQ2Yi1hY2FhLTUzODBkZTRkZWY4ZCIsImlhdCI6MTc2MTc2OTIxMywiZXhwIjoxNzYxNzY5ODEzfQ.C7ycZ4QdG5jKQyHYaHG-ycksBM8ohA56k90lDbiqD5g

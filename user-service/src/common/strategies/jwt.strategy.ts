@@ -12,11 +12,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ignoreExpiration: false,
       secretOrKey: config.get<string>('JWT_ACCESS_SECRET')!,
     });
   }
 
   async validate(payload: any) {
+    console.log(payload);
     const driver = await this.prisma.driverInfo.findUnique({
       where: { id: payload.driverId },
     });
@@ -24,6 +26,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!driver) {
       throw new UnauthorizedException('Driver not found');
     }
+
+    console.log(driver);
 
     return driver;
   }

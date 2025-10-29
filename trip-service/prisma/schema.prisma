@@ -2,7 +2,7 @@
 
 generator client {
   provider = "prisma-client"
-  // output   = "../generated/prisma"
+  output   = "../generated/prisma"
 }
 
 datasource db {
@@ -16,6 +16,15 @@ enum TripStatus {
   inRoute
 }
 
+
+// Define the enum for fare types
+enum FareType {
+  regular
+  night
+  holiday
+}
+
+//Trips Table
 model Trips {
   id                   String      @id @default(uuid())
   driverId             String
@@ -30,3 +39,29 @@ model Trips {
   dropoffLocation      String?     @db.VarChar(255)
   dropoffAt            DateTime?
 }
+
+
+
+// Fares table
+model Fares {
+  id           String    @id @default(uuid())
+  type         FareType
+  startTime    DateTime  @db.Time
+  endTime      DateTime  @db.Time
+  minimumFare  Decimal   @db.Decimal(10, 2)
+  maximumFare  Decimal   @db.Decimal(10, 2)
+  flagDownFee  Decimal   @db.Decimal(10, 2)
+  perKmFee     Decimal   @db.Decimal(10, 2)
+  perMinFee    Decimal   @db.Decimal(10, 2)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
+}
+
+// Holiday table
+model Holiday {
+  id        String    @id @default(uuid())
+  date      DateTime
+  name      String    @db.VarChar(50)
+  createdAt DateTime  @default(now())
+}
+

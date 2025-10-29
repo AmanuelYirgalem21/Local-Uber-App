@@ -11,6 +11,11 @@ import { Status } from 'src/common/decorators/status.decorator';
 export class UsersController {
   constructor(private readonly userService: UsersService) {}
 
+
+
+
+
+
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('initialized')
   @Patch('agreement')
@@ -22,13 +27,27 @@ export class UsersController {
     return this.userService.agreeTerms(driverId, body.agreed, body.marketingEmail);
   }
 
+
+
+
+
+
+
+
   @UseGuards(JwtAuthGuard)
-  @Status('initialized') 
+  @Status('agreed') 
   @Delete('cancel')
   async cancelRegistration(@Request() request) {
     const driverId = request.user.id;
     return this.userService.cancelRegistration(driverId);
   }
+
+
+
+
+
+
+
 
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('agreed', 'completed') 
@@ -42,6 +61,12 @@ export class UsersController {
   }
 
 
+
+
+
+
+
+
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('active') 
   @Get('balance')
@@ -49,12 +74,28 @@ export class UsersController {
     return this.userService.getDriverBalance(request.user);
   }
 
+
+
+
+
+
+
+
+
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('active') 
   @Get('sos')
   async getEmergencyPhoneNumber(@Request() request) {
     return this.userService.getEmergencyPhoneNumber(request.user);
   }
+
+
+
+
+
+
+
+
 
   @UseGuards(JwtAuthGuard)
   @Get('passenger-info')
@@ -65,4 +106,14 @@ export class UsersController {
     return this.userService.getPassengerInfo(body.phoneNumber);
   }
 
+  @Patch()
+  async toggleStatus(
+    @Body() body: { driverId: string; deviceId: string; status: 'ONLINE' | 'OFFLINE' },
+  ) {
+    return this.driverStatusService.toggleStatus(body.driverId, body.deviceId, body.status);
+  }
+
 }
+
+
+

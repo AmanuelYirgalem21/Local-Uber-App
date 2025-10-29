@@ -27,7 +27,6 @@ enum IssuedBy {
 }
 
 enum DriverStatus {
-  uninitialized
   initialized
   active
   approved
@@ -39,7 +38,7 @@ enum DriverStatus {
   deleted
 }
 
-enum State {
+enum DeviceState {
   offline
   online
 }
@@ -64,10 +63,8 @@ model VerificationCodes {
 model DriverInfo {
   id                   String        @id @default(uuid())
   phoneNumber          String        @unique
-  state                State         @default(offline)
   marketingEmail       Boolean?
-  status               DriverStatus  @default(uninitialized)
-  activeDevices        String[]      @default([])
+  status               DriverStatus  
   fullName             String?       @db.VarChar(100)
   driverLicenseNumber  String?       @db.VarChar(50)
   emergencyPhoneNumber String?      
@@ -75,13 +72,27 @@ model DriverInfo {
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
   rejectionReason      String?     
-  Balance              Decimal   @default(0)
+  Balance              Decimal       @default(0)
 
   refreshTokens RefreshToken[]
   vehicleInfo   VehicleInfo?
   activationCodes ActivationCodes[]
+  devices   DriverDevice[]
 
 }
+
+
+model DriverDevice {
+  id          String        @id @default(uuid())
+  driverId    String
+  deviceId    String
+  state       DeviceState  @default(offline)
+
+  driver      DriverInfo    @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@unique([driverId, deviceId])
+}
+
 
 model VehicleInfo {
   id              Int         @id @default(autoincrement())
