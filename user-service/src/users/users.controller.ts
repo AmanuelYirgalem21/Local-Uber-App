@@ -1,4 +1,4 @@
-import { Controller, Body, Patch, UseGuards, Request, Delete } from '@nestjs/common';
+import { Controller, Body, Patch, UseGuards, Request, Delete, Get } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { agreementSchema, updateProfileSchema } from './schemas/driver-profile-schema';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
@@ -40,4 +40,29 @@ export class UsersController {
     const driverId = request.user.id;
     return this.userService.updateProfile(driverId, body);
   }
+
+
+  @UseGuards(JwtAuthGuard, StatusGuard)
+  @Status('active') 
+  @Get('balance')
+  async getBalance(@Request() request) {
+    return this.userService.getDriverBalance(request.user);
+  }
+
+  @UseGuards(JwtAuthGuard, StatusGuard)
+  @Status('active') 
+  @Get('sos')
+  async getEmergencyPhoneNumber(@Request() request) {
+    return this.userService.getEmergencyPhoneNumber(request.user);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('passenger-info')
+  async getPassengerInfo(@Request() request,
+  @Body() body,
+) {
+    const driverId = request.user.id;
+    return this.userService.getPassengerInfo(body.phoneNumber);
+  }
+
 }

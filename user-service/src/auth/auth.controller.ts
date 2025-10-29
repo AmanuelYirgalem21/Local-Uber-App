@@ -55,7 +55,8 @@ async activationStatus(@Request() request: any) {
   return this.authService.activationStatus(id, status, rejectionReason);
 }
 
-
+@UseGuards(JwtAuthGuard, StatusGuard)
+@Status('rejected', 'approved') 
 @Patch('activation-status/:id')
 async generateActivationCode(@Param('id') driverId: string) {
   return this.authService.generateActivationCode(driverId)
@@ -72,6 +73,8 @@ async activate(
     const { id } = request.user;
     return this.authService.activate(id, code);
 }
+
+
 
 
 }

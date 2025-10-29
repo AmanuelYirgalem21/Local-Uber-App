@@ -75,6 +75,7 @@ model DriverInfo {
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
   rejectionReason      String?     
+  Balance              Decimal   @default(0)
 
   refreshTokens RefreshToken[]
   vehicleInfo   VehicleInfo?
@@ -129,4 +130,14 @@ model ActivationCodes {
   driver     DriverInfo       @relation(fields: [driverId], references: [id], onDelete: Cascade)
 }
 
+
+model Passenger {
+  id           String    @id @default(uuid())
+  phoneNumber  String    @unique
+  photo        String?
+  totalTrips   Int       @default(0)
+  totalSpent   Float     @default(0.0)
+  firstTripAt  DateTime?
+  lastTripAt   DateTime?
+}
 

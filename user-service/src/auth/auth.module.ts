@@ -12,7 +12,7 @@ const envSchema = z.object({
   JWT_ACCESS_SECRET: z.string().min(1, 'JWT_ACCESS_SECRET is required'),
   JWT_REFRESH_EXPIRE: z
     .string()
-    .transform((val) => parseInt(val, 10)) // Convert to number
+    .transform((val) => parseInt(val, 10))
     .refine((val) => !isNaN(val) && val > 0, 'JWT_REFRESH_EXPIRE must be a positive number')
 });
 

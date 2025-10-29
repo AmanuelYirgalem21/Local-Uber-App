@@ -1,12 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable,Inject } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { updateProfileSchema } from './schemas/driver-profile-schema';
 import { z } from 'zod';
+import { ClientProxy } from '@nestjs/microservices';
 
 
 @Injectable()
 export class UsersService {
-    constructor(private prisma: PrismaService) {}
+    constructor(
+        @Inject('TRIP_SERVICE') private tripClient: ClientProxy,
+        private prisma: PrismaService) {}
     
 async agreeTerms(driverId: string, agreed: boolean, marketingEmail: boolean) {
     const updateData: any = {};
@@ -87,5 +90,27 @@ async updateProfile(driverId: string, data: z.infer<typeof updateProfileSchema>)
     };
 
 }
+
+  async getDriverBalance(driver: any) {
+    return {
+      driverId: driver.id,
+      balance: driver.balance,
+    };
+  }
+
+async getEmergencyPhoneNumber(driver: any) {
+    return {
+      driverId: driver.id,
+      emergencyPhoneNumber: driver.emergencyPhoneNumber,
+    };
+  }
+
+async getPassengerInfo(phoneNumber: string) {
+  return await this.prisma.passenger.findUnique({
+    where: { phoneNumber },
+  });
+}
+
+
 
 }

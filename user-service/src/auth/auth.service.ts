@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AfroMessageService } from './messaging/afro-message.service';
 import { TelegramGatewayService } from './messaging/telegram-gateway.service';
@@ -6,13 +7,13 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { v4 as uuidv4} from 'uuid';
 import * as bcrypt from "bcrypt";
-import ms from 'ms';
 
 
 
 @Injectable()
 export class AuthService {
   constructor(
+    @Inject('TRIP_SERVICE') private tripClient: ClientProxy,
     private prisma: PrismaService,
     private afroService: AfroMessageService,
     private telegramService: TelegramGatewayService,

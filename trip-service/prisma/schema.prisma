@@ -1,0 +1,32 @@
+
+
+generator client {
+  provider = "prisma-client"
+  // output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+enum TripStatus {
+  done
+  inRoute
+}
+
+model Trips {
+  id                   String      @id @default(uuid())
+  driverId             String
+  passengerPhoneNumber String      @db.VarChar(13)
+  status               TripStatus  @default(inRoute)
+  fare                 Decimal?    @db.Decimal
+  distance             Decimal?    @db.Decimal
+  duration             Int?        @map("duration_minutes")
+  pickupLocation       String      @db.VarChar(255)
+  pickupAt             DateTime
+  routePoints          Json?
+  dropoffLocation      String?     @db.VarChar(255)
+  dropoffAt            DateTime?
+}
