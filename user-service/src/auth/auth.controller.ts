@@ -96,18 +96,10 @@ export class AuthController {
   async activate(
     @Request() request: any, 
     @Body('code') code: string) {
-      // const { id } = request.user;
       return this.authService.activate(request.user, code);
 }
 
 
-
-
-  @Get('emit-hi')
-  async emitHi() {
-    await this.authService.emitHi();
-    return { status: 'ok', message: 'Event emitted to TripService' };
-  }
 
 
 

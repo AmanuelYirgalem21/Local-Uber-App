@@ -456,11 +456,10 @@ async activate (driverInfo:any, code:string){
   return driver;  
 }
 
-  async emitHi() {
-    // Fire-and-forget event
-    this.tripClient.emit('say-hi', { message: 'hi' });
-    console.log('Sent "hi" event to TripService');
-  }
+
+
+
+
 
 
 }

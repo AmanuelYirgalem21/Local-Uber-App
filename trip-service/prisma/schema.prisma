@@ -24,6 +24,23 @@ enum FareType {
   holiday
 }
 
+enum DeviceState {
+  offline
+  online
+}
+
+enum DriverStatus {
+  initialized
+  active
+  approved
+  suspended
+  agreed
+  completed
+  rejected
+  terminated
+  deleted
+}
+
 //Trips Table
 model Trips {
   id                   String      @id @default(uuid())
@@ -65,10 +82,7 @@ model Holiday {
   createdAt DateTime  @default(now())
 }
 
-enum DeviceState {
-  offline
-  online
-}
+
 
 model DriverCopy {
   id          String      @id @default(uuid())
@@ -78,6 +92,8 @@ model DriverCopy {
   fullName    String      @db.VarChar(100)
   photo       String      @db.VarChar(255)
   state       DeviceState @default(offline)
+  status      DriverStatus  
+
 
 
   @@unique([driverId, deviceId])

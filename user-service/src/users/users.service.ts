@@ -1,10 +1,9 @@
-import { Injectable,Inject } from '@nestjs/common';
+import { Injectable,Inject, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { updateProfileSchema } from './schemas/driver-profile-schema';
 import { z } from 'zod';
 import { BadRequestException } from '@nestjs/common';
-// import { HttpService } from '@nestjs/axios';
-// import { firstValueFrom } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { ClientProxy } from '@nestjs/microservices';
 
 
@@ -128,11 +127,21 @@ async updateProfile(driverId: string, data: z.infer<typeof updateProfileSchema>)
 
 
 
-  async getDriverBalance(driver: any) {
-    return {
-      driverId: driver.id,
-      balance: driver.balance,
-    };
+
+
+
+  async getPassengerInfo(phoneNumber: string) {
+    let passenger = await this.prisma.passenger.findUnique({
+      where: { phoneNumber },
+    });
+
+    if (!passenger) {
+      passenger = await this.prisma.passenger.create({
+        data: { phoneNumber },
+      });
+    }
+
+    return passenger;
   }
 
 
@@ -140,91 +149,123 @@ async updateProfile(driverId: string, data: z.infer<typeof updateProfileSchema>)
 
 
 
-async getEmergencyPhoneNumber(driver: any) {
-    return {
-      driverId: driver.id,
-      emergencyPhoneNumber: driver.emergencyPhoneNumber,
-    };
-  }
 
 
+async toggleDriverState(driverInfo: any, targetState: 'online' | 'offline') {
+    const { driverId, deviceId, status } = driverInfo;
+    
+    if (targetState === 'online') {
+        const onlineDevice = await this.prisma.driverDevice.findFirst({
+            where: {
+                driverId,
+                state: 'online',
+            },
+        });
+        
+        if (onlineDevice?.deviceId === deviceId) {
+            return { message: 'You are already online' };
+        }
+        
+        if (!onlineDevice) {
+            await this.prisma.driverDevice.update({
+                where: { driverId_deviceId: { driverId, deviceId } },
+                data: { state: 'online' },
+            });
+            
+            await firstValueFrom(
+                this.tripClient.send('driver.state.change', {
+                    driverId,
+                    deviceId,
+                    status,
+                    state: 'online',
+                })
+            );
+            
+            return { message: 'Device is now online' };
+        }
+        
+        const hasActiveTrip = await firstValueFrom(
+            this.tripClient.send('check-driver-trip', { driverId })
+        );
+        
+        if (hasActiveTrip) {
+            throw new BadRequestException("You can't go online. Another device has an active trip"
 
+            );
+        
+        }
+        
+        await this.prisma.driverDevice.update({
+            where: { driverId_deviceId: { driverId, deviceId: onlineDevice.deviceId } },
+            data: { state: 'offline' },
+        });
+        
+        await this.prisma.driverDevice.update({
+            where: { driverId_deviceId: { driverId, deviceId } },
+            data: { state: 'online' },
+        });
+        
+        await firstValueFrom(
+            this.tripClient.send('driver.state.change', {
+                driverId,
+                deviceId,
+                status,
+                state: 'online',
+            })
+        );
+        
+        return { message: 'Device switched online and previous online device set offline' };
+    
+    }
+    
+    if (targetState === 'offline') {
+        const currentDevice = await this.prisma.driverDevice.findUnique({
+            where: { driverId_deviceId: { driverId, deviceId } },
+        });
+        
+        if (!currentDevice) {
+            throw new NotFoundException('Driver device not found');
+        }
+        
+        if (currentDevice.state === 'offline') {
+            return { message: 'Device is already offline' };
+        }
+        
+        const hasActiveTrip = await firstValueFrom(
+            this.tripClient.send('check-driver-trip', { driverId })
+        );
+        
+        if (hasActiveTrip) {throw new BadRequestException("You can't go offline while in an active trip");}
 
+        await this.prisma.driverDevice.update({
+            where: { driverId_deviceId: { driverId, deviceId } },
+            data: { state: 'offline' },
+        });
+        
+        await firstValueFrom(
+            this.tripClient.send('driver.state.change', { driverId, deviceId, status, state: 'offline' })
+        );
+        
+        return { message: 'Device is now offline' };
+    
+    }
 
-
-
-
-
-async getPassengerInfo(phoneNumber: string) {
-  return await this.prisma.passenger.findUnique({
-    where: { phoneNumber },
-  });
 }
 
 
 
 
 
-
-
-
-  async toggleDriverState(driverInfo: any) {
-    const { driverId, deviceId } = driverInfo;
-
-    const allDevices = await this.prisma.driverDevice.findMany({
-      where: { driverId },
+async getDriverInfo(driverId: string) {
+    return this.prisma.driverInfo.findUnique({
+        where: { id: driverId },
+        select: {
+            Balance: true,
+            emergencyPhoneNumber: true,
+        },
     });
+}
 
-    const otherOnlineDevice = allDevices.find(
-      d => d.deviceId !== deviceId && d.state === 'online'
-    );
-
-    if (!otherOnlineDevice) {
-      await this.prisma.driverDevice.update({
-        where: { driverId_deviceId: { driverId, deviceId } },
-        data: { state: 'online' },
-      });
-
-      this.tripClient.emit('driver-state-changed', {
-        driverId,
-        deviceId,
-        state: 'online',
-        profile: driverInfo.profile, 
-      });
-
-      return { message: 'Device is now online' };
-    }
-
-    const trips = await this.tripClient
-      .send('check-driver-trip', { driverId })
-      .toPromise();
-
-    const inRouteTrip = trips.find(trip => trip.status === 'inRoute');
-    if (inRouteTrip) {
-      throw new BadRequestException("You can't go online. Driver is in route");
-    }
-
-    await this.prisma.driverDevice.update({
-      where: {
-        driverId_deviceId: { driverId, deviceId: otherOnlineDevice.deviceId },
-      },
-      data: { state: 'offline' },
-    });
-
-    await this.prisma.driverDevice.update({
-      where: { driverId_deviceId: { driverId, deviceId } },
-      data: { state: 'online' },
-    });
-
-    this.tripClient.emit('driver-state-changed', {
-      driverId,
-      deviceId,
-      state: 'online',
-      profile: driverInfo.profile,
-    });
-
-    return { message: 'Device switched online and previous online device set offline' };
-  }
 
 
 }

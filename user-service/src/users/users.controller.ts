@@ -1,4 +1,4 @@
-import { Controller, Body, Patch, UseGuards, Request, Delete, Get } from '@nestjs/common';
+import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { agreementSchema, updateProfileSchema } from './schemas/driver-profile-schema';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { StatusGuard } from 'src/common/guards/status.guard';
 import { Status } from 'src/common/decorators/status.decorator';
+import { MessagePattern } from '@nestjs/microservices';
+
 
 @Controller('users')
 export class UsersController {
@@ -63,32 +65,6 @@ export class UsersController {
 
 
 
-  @Get('balance')
-  @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('active') 
-  async getBalance(@Request() request) {
-    return this.userService.getDriverBalance(request.user);
-  }
-
-
-
-
-
-
-
-
-  @Get('sos')
-  @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('active') 
-  async getEmergencyPhoneNumber(@Request() request) {
-    return this.userService.getEmergencyPhoneNumber(request.user);
-  }
-
-
-
-
-
-
 
 
   @Get('passenger-info')
@@ -100,12 +76,25 @@ export class UsersController {
     return this.userService.getPassengerInfo(body.phoneNumber);
   }
 
-  // @Patch()
-  // async toggleStatus(
-  //   @Body() body: { driverId: string; deviceId: string; status: 'ONLINE' | 'OFFLINE' },
-  // ) {
-  //   return this.driverStatusService.toggleStatus(body.driverId, body.deviceId, body.status);
-  // }
+
+  
+  @Patch('state')
+  @UseGuards(JwtAuthGuard, StatusGuard)
+  @Status('active') 
+  async toggleState(
+    @Request() request: any, 
+    @Query('state') state: 'online' | 'offline',
+  ) {
+    return this.userService.toggleDriverState(request.user, state );
+  }
+  
+  
+  @MessagePattern('get-driver-info')
+  async handleGetDriverInfo(payload: any) {
+    const { driverId } = payload;
+    return this.userService.getDriverInfo(driverId);
+  }
+
 
 }
 

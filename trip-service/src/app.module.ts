@@ -7,6 +7,8 @@ import { FaresModule } from './fares/fares.module';
 import { PassportModule } from '@nestjs/passport';
 import { JwtStrategy } from 'src/common/strategies/jwt.strategy';
 import { RabbitMQModule } from './common/rabbitmq/rabbitmq.module';
+import { ScheduleModule } from '@nestjs/schedule';
+
 
 
 
