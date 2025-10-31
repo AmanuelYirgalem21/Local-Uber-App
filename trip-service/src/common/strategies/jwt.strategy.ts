@@ -17,9 +17,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
-    const driver = await this.prisma.driverInfo.findUnique({
-      where: { id: payload.driverId },
+    const driver = await this.prisma.driverCopy.findUnique({
+      where: {
+        driverId_deviceId: {
+          driverId: payload.driverId,
+          deviceId: payload.deviceId,
+        },
+      },
     });
+
 
     if (!driver) {
       throw new UnauthorizedException('Driver not found');

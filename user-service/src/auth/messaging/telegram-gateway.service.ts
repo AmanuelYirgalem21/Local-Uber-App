@@ -58,8 +58,6 @@ export class TelegramGatewayService {
 
 
     if (response.status === 200) {
-              throw new Error(response.data.error || 'Telegram Gateway API error');
-
       if (response.data.ok && response.data.result) {
         console.log(response.data);
         return response.data.result;

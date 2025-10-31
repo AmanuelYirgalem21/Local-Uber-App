@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Query, UseGuards, Patch, Request, Param } from '@nestjs/common';
+import { Controller, Post, Body, Query, UseGuards, Patch, Request, Param, Get } from '@nestjs/common';
 import {
   phoneNumberSchema,
   verifyCodeSchema,
@@ -15,6 +15,10 @@ import { Status } from 'src/common/decorators/status.decorator';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+
+
+
+
   @Post('send-code')
   async sendCode(
     @Body(new ZodValidationPipe(phoneNumberSchema)) body: z.infer<typeof phoneNumberSchema>,
@@ -29,12 +33,20 @@ export class AuthController {
   }
 
 
+
+
+
+
   
   @Post('refresh')
   async refresh(
     @Body(new ZodValidationPipe(refreshTokenSchema))body: z.infer<typeof refreshTokenSchema>,) {
     return this.authService.refreshAccessToken(body.driverId, body.deviceId, body.refreshToken);
   }
+
+
+
+
 
 
   
@@ -48,38 +60,54 @@ export class AuthController {
   
   
   
-  
+
+
+
+  @Get('activation-status')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('rejected', 'approved') 
-  @Patch('activation-status')
-  async activationStatus(@Request() request: any) {
+  async activationStatus(
+    @Request() request: any) {
     const { id, status, rejectionReason } = request.user;
     return this.authService.activationStatus(id, status, rejectionReason);
   }
   
   
+
+
+
   
   
-  
-  @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('rejected', 'approved') 
-  @Patch('activation-status/:id')
+  @Patch('send-activation/:id')
+  // @UseGuards(JwtAuthGuard, StatusGuard)
+  // @Status('rejected', 'approved') 
   async generateActivationCode(@Param('id') driverId: string) {
     return this.authService.generateActivationCode(driverId)
   }
   
   
+
+
+
   
+  @Patch('activate')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('approved') 
-  @Patch('activate')
   async activate(
     @Request() request: any, 
     @Body('code') code: string) {
-      const { id } = request.user;
-      return this.authService.activate(id, code);
+      // const { id } = request.user;
+      return this.authService.activate(request.user, code);
 }
 
+
+
+
+  @Get('emit-hi')
+  async emitHi() {
+    await this.authService.emitHi();
+    return { status: 'ok', message: 'Event emitted to TripService' };
+  }
 
 
 

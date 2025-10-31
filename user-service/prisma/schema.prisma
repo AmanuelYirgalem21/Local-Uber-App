@@ -86,7 +86,7 @@ model DriverDevice {
   id          String        @id @default(uuid())
   driverId    String
   deviceId    String
-  state       DeviceState  @default(offline)
+  state       DeviceState   @default(offline)
 
   driver      DriverInfo    @relation(fields: [driverId], references: [id], onDelete: Cascade)
 

@@ -13,7 +13,7 @@ Content-Type: application/json
 
 {
   "phoneNumber": "+251919546470",
-  "code": "3771",
+  "code": "7178",
   "deviceId":"sjcdscbdsjbcj"
 }
 
@@ -32,10 +32,10 @@ Content-Type: application/json
 ### Agree
 PATCH http://localhost:3000/users/agreement
 Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6ImRkZTNiZDIzLTM5MDEtNDQ2Yi1hY2FhLTUzODBkZTRkZWY4ZCIsImlhdCI6MTc2MTc2OTIxMywiZXhwIjoxNzYxNzY5ODEzfQ.C7ycZ4QdG5jKQyHYaHG-ycksBM8ohA56k90lDbiqD5g
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkNDg1YjNmLWZmMGYtNDkyMi05NThlLWM5YzkzZTFkMzllYyIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMjAxOSwiZXhwIjoxNzYxODMyNjE5fQ.fM9ORZwJ_r0_x8FMqqyc_rmEB82oi2nuJNy1EW_orq8
 
 {
-  "id" : "dde3bd23-3901-446b-acaa-5380de4def8d",
+  "id" : "78b7b09a-5a94-4c90-9e4a-bbb9eb187dd8",
   "agreed" : true,
   "marketingEmail" : true
 }
@@ -44,4 +44,59 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6ImRkZ
 ### Cancel
 DELETE  http://localhost:3000/users/cancel
 Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6ImRkZTNiZDIzLTM5MDEtNDQ2Yi1hY2FhLTUzODBkZTRkZWY4ZCIsImlhdCI6MTc2MTc2OTIxMywiZXhwIjoxNzYxNzY5ODEzfQ.C7ycZ4QdG5jKQyHYaHG-ycksBM8ohA56k90lDbiqD5g
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6Ijc4YjdiMDlhLTVhOTQtNGM5MC05ZTRhLWJiYjllYjE4N2RkOCIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMTQ4MiwiZXhwIjoxNzYxODMyMDgyfQ.YHuzClQ_7hViHajTAD1QrSM8MSpicUL0QORYEKrjTxo
+
+
+
+### Update-Profile
+PATCH http://localhost:3000/users/profile
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkNDg1YjNmLWZmMGYtNDkyMi05NThlLWM5YzkzZTFkMzllYyIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMjAxOSwiZXhwIjoxNzYxODMyNjE5fQ.fM9ORZwJ_r0_x8FMqqyc_rmEB82oi2nuJNy1EW_orq8
+
+{
+  "fullName": "John Doe",
+  "driverLicenseNumber": "DL12345678",
+  "vehiclePhoto": "https://example.com/vehicle.jpg",
+  "model": "Toyota Corolla",
+  "productionYear": 2020,
+  "seatCount": 4,
+  "color": "Red",
+  "plateNumber": "ABC-1234",
+  "boardNumber": "BN-5678"
+}
+
+
+### Get-Passenger
+GET http://localhost:3000/users/passenger-info
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkNDg1YjNmLWZmMGYtNDkyMi05NThlLWM5YzkzZTFkMzllYyIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMjAxOSwiZXhwIjoxNzYxODMyNjE5fQ.fM9ORZwJ_r0_x8FMqqyc_rmEB82oi2nuJNy1EW_orq8
+
+{
+  "phoneNumber": "+251919546470"
+}
+
+
+
+### Activation-Status
+GET http://localhost:3000/auth/activation-status
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkNDg1YjNmLWZmMGYtNDkyMi05NThlLWM5YzkzZTFkMzllYyIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMjAxOSwiZXhwIjoxNzYxODMyNjE5fQ.fM9ORZwJ_r0_x8FMqqyc_rmEB82oi2nuJNy1EW_orq8
+
+
+### Generate Activation Code - Admin
+POST http://localhost:3000/auth/activation-status/
+Content-Type: application/json
+
+
+### Activate Account
+PATCH http://localhost:3000/auth/activate
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkNDg1YjNmLWZmMGYtNDkyMi05NThlLWM5YzkzZTFkMzllYyIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMjAxOSwiZXhwIjoxNzYxODMyNjE5fQ.fM9ORZwJ_r0_x8FMqqyc_rmEB82oi2nuJNy1EW_orq8
+
+{
+  "code" : 
+}
+
+
+### Send message to TripService via RabbitMQ
+GET http://localhost:3000/auth/emit-hi

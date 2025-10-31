@@ -16,15 +16,14 @@ export class UsersController {
 
 
 
+  @Patch('agreement')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('initialized')
-  @Patch('agreement')
   async agree(
-    @Request() request,
+    @Request() request, 
     @Body(new ZodValidationPipe(agreementSchema)) body: z.infer<typeof agreementSchema>,
   ) {
-    const driverId = request.user.id;
-    return this.userService.agreeTerms(driverId, body.agreed, body.marketingEmail);
+    return this.userService.agreeTerms(request.user, body.agreed, body.marketingEmail);
   }
 
 
@@ -33,10 +32,9 @@ export class UsersController {
 
 
 
-
+  @Delete('cancel')
   @UseGuards(JwtAuthGuard)
   @Status('agreed') 
-  @Delete('cancel')
   async cancelRegistration(@Request() request) {
     const driverId = request.user.id;
     return this.userService.cancelRegistration(driverId);
@@ -48,10 +46,9 @@ export class UsersController {
 
 
 
-
+  @Patch('profile')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('agreed', 'completed') 
-  @Patch('profile')
   async updateProfile(
     @Request() request,
     @Body(new ZodValidationPipe(updateProfileSchema)) body: z.infer<typeof updateProfileSchema>,
@@ -66,10 +63,9 @@ export class UsersController {
 
 
 
-
+  @Get('balance')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('active') 
-  @Get('balance')
   async getBalance(@Request() request) {
     return this.userService.getDriverBalance(request.user);
   }
@@ -81,10 +77,9 @@ export class UsersController {
 
 
 
-
+  @Get('sos')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('active') 
-  @Get('sos')
   async getEmergencyPhoneNumber(@Request() request) {
     return this.userService.getEmergencyPhoneNumber(request.user);
   }
@@ -96,22 +91,21 @@ export class UsersController {
 
 
 
-
-  @UseGuards(JwtAuthGuard)
   @Get('passenger-info')
-  async getPassengerInfo(@Request() request,
+  @UseGuards(JwtAuthGuard)
+  async getPassengerInfo
+  (@Request() request,
   @Body() body,
 ) {
-    const driverId = request.user.id;
     return this.userService.getPassengerInfo(body.phoneNumber);
   }
 
-  @Patch()
-  async toggleStatus(
-    @Body() body: { driverId: string; deviceId: string; status: 'ONLINE' | 'OFFLINE' },
-  ) {
-    return this.driverStatusService.toggleStatus(body.driverId, body.deviceId, body.status);
-  }
+  // @Patch()
+  // async toggleStatus(
+  //   @Body() body: { driverId: string; deviceId: string; status: 'ONLINE' | 'OFFLINE' },
+  // ) {
+  //   return this.driverStatusService.toggleStatus(body.driverId, body.deviceId, body.status);
+  // }
 
 }
 

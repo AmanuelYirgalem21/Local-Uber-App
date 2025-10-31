@@ -1,8 +1,8 @@
 
 
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider = "prisma-client-js"
+  // output   = "../generated/prisma"
 }
 
 datasource db {
@@ -65,3 +65,20 @@ model Holiday {
   createdAt DateTime  @default(now())
 }
 
+enum DeviceState {
+  offline
+  online
+}
+
+model DriverCopy {
+  id          String      @id @default(uuid())
+  driverId    String
+  deviceId    String
+  phoneNumber String
+  fullName    String      @db.VarChar(100)
+  photo       String      @db.VarChar(255)
+  state       DeviceState @default(offline)
+
+
+  @@unique([driverId, deviceId])
+}

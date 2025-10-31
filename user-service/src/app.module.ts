@@ -6,8 +6,10 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { CleanupTaskService } from './common/utilities/cleanup-task.service';
-import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
-// import { ClientsModule, Transport } from '@nestjs/microservices';
+import { JwtStrategy } from 'src/common/strategies/jwt.strategy';
+import { ClientsModule, Transport } from '@nestjs/microservices';
+import { RabbitMQModule } from './common/rabbitmq/rabbitmq.module';
+// import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
 
 
 @Module({
@@ -19,9 +21,11 @@ import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
     }),
     ScheduleModule.forRoot(),
     PrismaModule,
-    AuthModule,
     UsersModule,
+    AuthModule,
+    RabbitMQModule,
   ],
-  providers: [CleanupTaskService],
+  providers: [CleanupTaskService, JwtStrategy],
+
 })
 export class AppModule {}

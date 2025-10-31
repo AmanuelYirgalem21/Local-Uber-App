@@ -5,7 +5,8 @@ import { ConfigService } from '@nestjs/config';
 import { AfroMessageService } from './messaging/afro-message.service';
 import { TelegramGatewayService } from './messaging/telegram-gateway.service';
 import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
-import { JwtStrategy } from 'src/common/strategies/jwt.strategy';
+import { AppModule } from 'src/app.module';
+// import { JwtStrategy } from 'src/common/strategies/jwt.strategy';
 import { z } from 'zod';
 
 
@@ -13,6 +14,7 @@ import { z } from 'zod';
   imports: [
     JwtModule.registerAsync({
       inject: [ConfigService],
+      // global: true,
       useFactory: (configService: ConfigService) => {
         const secret = configService.get<string>('JWT_ACCESS_SECRET');
         const expireMinutes = parseInt(configService.get<string>('JWT_ACCESS_EXPIRE') || '10');
@@ -29,8 +31,14 @@ import { z } from 'zod';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AfroMessageService, TelegramGatewayService, JwtStrategy],
-  exports: [AuthService, JwtModule],
+  providers: [AuthService, AfroMessageService, TelegramGatewayService],
+  exports: [],
 
 })
 export class AuthModule {}
+
+
+
+  // controllers: [AuthController],
+  // providers: [AuthService, AfroMessageService, TelegramGatewayService, JwtStrategy],
+  // exports: [AuthService, JwtModule],

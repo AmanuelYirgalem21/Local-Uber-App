@@ -5,6 +5,9 @@ import { TripsModule } from './trips/trips.module';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { FaresModule } from './fares/fares.module';
 import { PassportModule } from '@nestjs/passport';
+import { JwtStrategy } from 'src/common/strategies/jwt.strategy';
+import { RabbitMQModule } from './common/rabbitmq/rabbitmq.module';
+
 
 
 
@@ -18,8 +21,9 @@ import { PassportModule } from '@nestjs/passport';
     PrismaModule,
     TripsModule,
     FaresModule,
+    RabbitMQModule,
   ],
-  providers: [],
+  providers: [JwtStrategy],
 })
 export class AppModule {}
 

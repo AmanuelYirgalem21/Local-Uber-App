@@ -28,7 +28,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     console.log(driver);
+    return {
+      ...driver,
+      deviceId: payload.deviceId,
+  };
 
-    return driver;
   }
 }

@@ -1,5 +1,4 @@
 import { Injectable, Inject } from '@nestjs/common';
-import { ClientProxy } from '@nestjs/microservices';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AfroMessageService } from './messaging/afro-message.service';
 import { TelegramGatewayService } from './messaging/telegram-gateway.service';
@@ -7,13 +6,15 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { v4 as uuidv4} from 'uuid';
 import * as bcrypt from "bcrypt";
+import { ClientProxy } from '@nestjs/microservices';
+
 
 
 
 @Injectable()
 export class AuthService {
   constructor(
-    // @Inject('TRIP_SERVICE') private tripClient: ClientProxy,
+    @Inject('TRIP_SERVICE') private tripClient: ClientProxy,
     private prisma: PrismaService,
     private afroService: AfroMessageService,
     private telegramService: TelegramGatewayService,
@@ -74,6 +75,10 @@ export class AuthService {
     
     return refreshToken;
   }
+
+
+
+
 
 
 
@@ -208,7 +213,7 @@ async verifyCode(phoneNumber: string, code: string, deviceId: string) {
     });
   }
   
-  const accessToken = await this.jwtService.signAsync({ driverId: driver.id });
+  const accessToken = await this.jwtService.signAsync({ driverId: driver.id, deviceId, });
   const refreshToken = await this.generateAndStoreRefreshToken(driver.id, deviceId);
 
   return {
@@ -224,6 +229,8 @@ async verifyCode(phoneNumber: string, code: string, deviceId: string) {
   };
 
 }
+
+
 
 
 
@@ -251,7 +258,7 @@ async refreshAccessToken(driverId: string, deviceId: string, refreshToken: strin
   if (tokenRecord.expiresAt < new Date())
     throw new Error('Refresh token has expired. Please log in again.');
   
-  const newAccessToken = await this.jwtService.signAsync({ driverId });
+  const newAccessToken = await this.jwtService.signAsync({ driverId, deviceId });
   const newRefreshToken = await this.generateAndStoreRefreshToken(driverId, deviceId);
   
   return { driverId, accessToken: newAccessToken, refreshToken: newRefreshToken };
@@ -269,8 +276,8 @@ async refreshAccessToken(driverId: string, deviceId: string, refreshToken: strin
 
 
 async activationStatus(driverId: string, status: string, rejectionReason?: string | null){
-
-    if (status === 'rejected') {
+  
+  if (status === 'rejected') {
     return {
       id: driverId,
       status,
@@ -298,9 +305,13 @@ async activationStatus(driverId: string, status: string, rejectionReason?: strin
 
 async generateActivationCode(driverId: string) {
   
-  const driver = await this.prisma.driverInfo.findUnique({
-    where: { id: driverId },
+  const driver = await this.prisma.driverInfo.findFirst({
+    where: {
+      id: driverId,
+      status: 'completed',
+    },
   });
+
   
   if (!driver) {
     throw new Error('Driver not found');
@@ -311,36 +322,40 @@ async generateActivationCode(driverId: string) {
   console.log(phoneNumber); 
   
   
-  const ttlSeconds = 30* 24 * 60 * 60; 
+  let ttlSeconds = 30* 24 * 60 * 60; 
   const code = Math.floor(10000000 + Math.random() * 90000000).toString();
-  const codeHash = await this.hashCode(code);
   const expiresAt = new Date(Date.now() + ttlSeconds  * 1000);
   
-  const existingActive = await this.prisma.activationCodes.findFirst({
+  const existingActiveOrUsed = await this.prisma.activationCodes.findFirst({
     where: {
       driverId,
-      expiresAt: { gt: new Date() }, 
-      status: 'active',               
-  },
-});
+      status: { in: ['active', 'used'] },
+    },
+  });
 
-  let activationRecordId: string;
+let activationRecordId: string;
 
-  if (existingActive) {
-    const updated = await this.prisma.activationCodes.update({
-      where: { id: existingActive.id },
-      data: { code: codeHash, expiresAt },
-    });
-    activationRecordId = updated.id;
-  } else {
-    const created = await this.prisma.activationCodes.create({
-      data: { driverId, code: codeHash, expiresAt },
-    });
-    activationRecordId = created.id;
-  }
+if (existingActiveOrUsed?.status === 'active') {
+  const updated = await this.prisma.activationCodes.update({
+    where: { id: existingActiveOrUsed.id },
+    data: { code, expiresAt },
+  });
+  
+  activationRecordId = updated.id;
+
+} else if (existingActiveOrUsed?.status === 'used') {
+  throw new Error('You cannot create a code for a user who is already active.');
+} else {
+  const created = await this.prisma.activationCodes.create({
+    data: { driverId, code, expiresAt },
+  });
+  activationRecordId = created.id;
+
+}
+
 
     try {
-    const telegramResult = await this.telegramService.sendVerificationCode(phoneNumber, code, ttlSeconds);
+    const telegramResult = await this.telegramService.sendVerificationCode(phoneNumber, code, ttlSeconds = 300);
     await this.prisma.activationCodes.update({
       where: { id: activationRecordId },
       data: { channel: 'telegram' },
@@ -364,10 +379,11 @@ async generateActivationCode(driverId: string) {
         message: 'Sent through SMS',
       };
     } catch (smsErr: any) {
-      return {
-        ok: false,
-        message: 'Error sending verification code. Please try again.',
-      };
+      await this.prisma.activationCodes.delete({
+        where: { id: activationRecordId },
+      });
+      
+      return { ok: false, message: 'Error sending verification code. Please try again.' };
     }
 }
 
@@ -387,10 +403,12 @@ async generateActivationCode(driverId: string) {
 
 
 
-async activate (driverId:string, code:string){
+async activate (driverInfo:any, code:string){
+
+
   const existingActive = await this.prisma.activationCodes.findFirst({
     where: {
-      driverId,
+      driverId : driverInfo.id,
       expiresAt: { gt: new Date() }, 
       status: 'active',               
   },
@@ -400,25 +418,49 @@ async activate (driverId:string, code:string){
     return { ok: false, message: 'No valid activation code found for this user.' };
   }
   
-  const isValid = await bcrypt.compare(code, existingActive.code);
-  if (!isValid) {
+  if (existingActive.code !== code) {
     return { ok: false, message: 'Invalid activation code.' };
   }
-
+  
   await this.prisma.activationCodes.update({
     where: { id: existingActive.id },
     data: { status: 'used' },
   });
   
   const driver = await this.prisma.driverInfo.update({
-    where: { id: driverId },
+    where: { id: driverInfo.id },
     data: { status: 'active' },
   });
   
-  return driver;
+  const driverDevice = await this.prisma.driverDevice.findUnique({
+    where: {
+      driverId_deviceId: {
+        driverId: driverInfo.id,
+        deviceId: driverInfo.deviceId,
+      },
+    },
+  });
   
-
+  const payload = {
+    driverId: driverInfo.id,
+    deviceId: driverDevice?.deviceId,
+    fullname: driverInfo.fullname,
+    phoneNumber: driverInfo.phoneNumber,
+    photo: driverInfo.photo,
+    status: driver.status,
+    state: driverDevice?.state || 'offline',
+  };
+  
+  this.tripClient.emit('driver-activated', payload);
+  
+  return driver;  
 }
+
+  async emitHi() {
+    // Fire-and-forget event
+    this.tripClient.emit('say-hi', { message: 'hi' });
+    console.log('Sent "hi" event to TripService');
+  }
 
 
 }
