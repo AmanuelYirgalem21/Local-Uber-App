@@ -1,4 +1,4 @@
-import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Post } from '@nestjs/common';
+import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Post, Query } from '@nestjs/common';
 import { MessagePattern } from '@nestjs/microservices';
 import { TripsService } from './trips.service';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
@@ -9,20 +9,20 @@ import { EventPattern } from '@nestjs/microservices';
 
 @Controller('trips')
 export class TripsController {
-  constructor(private readonly tripService: TripsService) {}
+  constructor(private readonly tripsService: TripsService) {}
 
   // @UseGuards(JwtAuthGuard)
   // @Get('summary/today')
   // async getTodaySummary(@Request() request) {
   //   const driverId = request.user.id;
-  //   return this.tripService.getTodaySummary(driverId);
+  //   return this.tripsService.getTodaySummary(driverId);
   // }
 
   // @UseGuards(JwtAuthGuard)
   // @Get('passenger-info')
   // async getPassengerInfo(@Request() request) {
   //   const driverId = request.user.id;
-  //   return this.tripService.getTodaySummary(driverId);
+  //   return this.tripsService.getTodaySummary(driverId);
   // }
 
 
@@ -30,18 +30,18 @@ export class TripsController {
 
   @EventPattern('driver-activated')
   async handleDriverActivated(payload: any) {
-    return this.tripService.createOrUpdateDriver(payload);
+    return this.tripsService.createOrUpdateDriver(payload);
   }
   
   
   @MessagePattern('driver.state.change')
   async handleDriverStateChange(payload: any) {
-    return this.tripService.createOrUpdateDriver(payload);
+    return this.tripsService.createOrUpdateDriver(payload);
   }
 
   @MessagePattern('check-driver-trip')
   async checkDriverTrip(payload: any) {
-    return this.tripService.checkDriverTrip(payload.driverId);
+    return this.tripsService.checkDriverTrip(payload.driverId);
   }
 
 
@@ -50,7 +50,7 @@ export class TripsController {
   @Status('active')
   async getTripSummary(@Request() request) {
     const { id: driverId, deviceId } = request.user;
-    return this.tripService.getTripSummary(request.user);
+    return this.tripsService.getTripSummary(request.user);
 
   }
 
@@ -60,7 +60,14 @@ export class TripsController {
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('active')
   async startTrip(@Request() request, @Body() body: any) {
-    return this.tripService.startTrip(request.user, body.phoneNumber, body.pickupLocation, body.pickupAt, body.dropoffLocation);
+    const { phoneNumber, pickupLocation, pickupAt, dropoffLocation } = body;
+    return this.tripsService.startTrip(
+      request.user,
+      phoneNumber,
+      pickupLocation,
+      pickupAt,
+      dropoffLocation,
+    );
   }
 
 
@@ -70,10 +77,10 @@ export class TripsController {
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('active')
   async updateTrip(@Request() request, @Body() body: any) {
-    const { fare, distance, routePoints } = body;
-
-    return this.tripService.updateTrip(
+    const { tripId, fare, distance, routePoints } = body;
+    return this.tripsService.updateTrip(
       request.user,
+      tripId,
       fare,
       distance,
       routePoints,
@@ -85,8 +92,26 @@ export class TripsController {
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('active')
   async endTrip(@Request() request, @Body() body: any) {
-    const { fare, distance, dropoffLocation  } = body;
-    return this.tripService.endTrip(request.user, fare, distance, dropoffLocation);
+    const { tripId, fare, distance, dropoffLocation, routePoints } = body;
+    return this.tripsService.endTrip(
+      request.user,
+      tripId,
+      fare,
+      distance,
+      dropoffLocation,
+      routePoints,
+  );  
+}
+
+
+  @Get('history')
+  async getTripHistory(
+    @Request() req,
+    @Query('page') page = 1,
+    @Query('limit') limit = 10,
+  ) {
+    const driverId = req.user.id;
+    return this.tripsService.getTripHistory(driverId, Number(page), Number(limit));
   }
 
 }

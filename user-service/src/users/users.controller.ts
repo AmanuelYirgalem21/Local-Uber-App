@@ -1,4 +1,4 @@
-import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query } from '@nestjs/common';
+import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query, Post } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { agreementSchema, updateProfileSchema } from './schemas/driver-profile-schema';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
@@ -11,7 +11,7 @@ import { MessagePattern } from '@nestjs/microservices';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly userService: UsersService) {}
+  constructor(private readonly usersService: UsersService) {}
 
 
 
@@ -25,7 +25,7 @@ export class UsersController {
     @Request() request, 
     @Body(new ZodValidationPipe(agreementSchema)) body: z.infer<typeof agreementSchema>,
   ) {
-    return this.userService.agreeTerms(request.user, body.agreed, body.marketingEmail);
+    return this.usersService.agreeTerms(request.user, body.agreed, body.marketingEmail);
   }
 
 
@@ -39,7 +39,7 @@ export class UsersController {
   @Status('agreed') 
   async cancelRegistration(@Request() request) {
     const driverId = request.user.id;
-    return this.userService.cancelRegistration(driverId);
+    return this.usersService.cancelRegistration(driverId);
   }
 
 
@@ -56,7 +56,7 @@ export class UsersController {
     @Body(new ZodValidationPipe(updateProfileSchema)) body: z.infer<typeof updateProfileSchema>,
   ) {
     const driverId = request.user.id;
-    return this.userService.updateProfile(driverId, body);
+    return this.usersService.updateProfile(driverId, body);
   }
 
 
@@ -73,7 +73,7 @@ export class UsersController {
   (@Request() request,
   @Body() body,
 ) {
-    return this.userService.getPassengerInfo(body.phoneNumber);
+    return this.usersService.getPassengerInfo(body.phoneNumber);
   }
 
 
@@ -85,17 +85,40 @@ export class UsersController {
     @Request() request: any, 
     @Query('state') state: 'online' | 'offline',
   ) {
-    return this.userService.toggleDriverState(request.user, state );
+    return this.usersService.toggleDriverState(request.user, state );
   }
   
   
   @MessagePattern('get-driver-info')
   async handleGetDriverInfo(payload: any) {
     const { driverId } = payload;
-    return this.userService.getDriverInfo(driverId);
+    return this.usersService.getDriverInfo(driverId);
   }
 
 
+  @Post('feedback')
+  @UseGuards(JwtAuthGuard, StatusGuard)
+  @Status('active')
+  async submitFeedback(@Request() request, @Body() body) {
+    const driverId = request.user.id;
+    return this.usersService.submitFeedback(driverId, body.feedback);
+  }
+
+  @Patch('delete')
+  @UseGuards(JwtAuthGuard, StatusGuard)
+  @Status('active')
+  async deleteDriver(@Request() request) {
+    const driverId = request.user.id;
+    return this.usersService.deleteDriver(driverId);
+  }
+
+
+  @Patch('request-profile-update')
+  @UseGuards(JwtAuthGuard, StatusGuard)
+  @Status('active')
+  async requestProfileUpdate(@Request() request, @Body() body: any) {
+    return this.usersService.requestProfileUpdate(request.user, body);
+  }
 }
 
 

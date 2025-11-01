@@ -78,6 +78,10 @@ model DriverInfo {
   vehicleInfo   VehicleInfo?
   activationCodes ActivationCodes[]
   devices   DriverDevice[]
+  feedbacks   Feedback[]
+
+  profilePending       DriverProfilePending?
+  vehiclePending       VehicleInfoPending?
 
 }
 
@@ -152,3 +156,41 @@ model Passenger {
   lastTripAt   DateTime?
 }
 
+
+
+model Feedback {
+  id        String   @id @default(uuid())
+  driverId  String
+  feedback  String
+  createdAt DateTime @default(now())
+
+  driver    DriverInfo @relation(fields: [driverId], references: [id], onDelete: Cascade)
+}
+
+
+model DriverProfilePending {
+  id                  String    @id @default(uuid())
+  driverId            String    @unique
+  fullName            String?   @db.VarChar(100)
+  phoneNumber         String?   @unique
+  driverLicenseNumber  String?  @db.VarChar(50)
+  photo               String?   @db.VarChar(255)
+  createdAt           DateTime  @default(now())
+
+  driver              DriverInfo @relation(fields: [driverId], references: [id], onDelete: Cascade)
+}
+
+model VehicleInfoPending {
+  id             String    @id @default(uuid())
+  driverId       String    @unique
+  vehiclePhoto   String?   @db.VarChar(255)
+  model          String?   @db.VarChar(50)
+  productionYear Int?
+  seatCount      Int?
+  color          String?   @db.VarChar(30)
+  plateNumber    String?   @db.VarChar(20)
+  boardNumber    String?   @db.VarChar(20)
+  createdAt      DateTime  @default(now())
+
+  driver         DriverInfo @relation(fields: [driverId], references: [id], onDelete: Cascade)
+}

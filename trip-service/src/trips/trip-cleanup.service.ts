@@ -5,7 +5,6 @@ import axios from 'axios';
 
 @Injectable()
 export class TripCleanupService {
-  private readonly logger = new Logger(TripCleanupService.name);
   private readonly googleApiKey: string;
 
   constructor(private readonly prisma: PrismaService) {
@@ -65,7 +64,6 @@ export class TripCleanupService {
         },
       });
 
-      this.logger.log(`Trip ${trip.id} ended. Dropoff: ${dropoffLocation}, At: ${dropoffAt}`);
     }
   }
 }

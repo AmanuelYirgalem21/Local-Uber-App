@@ -268,4 +268,117 @@ async getDriverInfo(driverId: string) {
 
 
 
+async submitFeedback(driverId: string, feedback: string) {
+    if (!feedback || feedback.trim().length === 0) {
+      throw new BadRequestException('Feedback cannot be empty');
+    }
+
+    const driverExists = await this.prisma.driverInfo.findUnique({
+      where: { id: driverId },
+    });
+
+    if (!driverExists) {
+      throw new BadRequestException('Driver not found');
+    }
+
+    await this.prisma.feedback.create({
+      data: {
+        driverId,
+        feedback,
+      },
+    });
+
+    return { message: 'Feedback submitted successfully' };
+  }
+  
+  
+  async deleteDriver(driverId: string) {
+    const driver = await this.prisma.driverInfo.findUnique({
+        where: { id: driverId },
+    });
+    
+    if (!driver) {
+        throw new NotFoundException('Driver not found');
+    }
+    
+    await this.prisma.driverInfo.update({
+        where: { id: driverId },
+        data: { status: 'deleted' },
+    });
+    
+    return { message: 'Driver deleted successfully' };
+
+}
+
+
+
+ async requestProfileUpdate(driver: any, body: any) {
+    const { id: driverId } = driver;
+    const {
+      fullName,
+      phoneNumber,
+      driverLicenseNumber,
+      photo,
+      vehiclePhoto,
+      model,
+      productionYear,
+      seatCount,
+      color,
+      plateNumber,
+      boardNumber,
+      emergencyPhoneNumber,
+    } = body;
+
+    // 1️⃣ Update emergency phone directly
+    if (emergencyPhoneNumber) {
+      await this.prisma.driverInfo.update({
+        where: { id: driverId },
+        data: { emergencyPhoneNumber },
+      });
+    }
+
+    await this.prisma.driverProfilePending.upsert({
+      where: { driverId },
+      update: {
+        fullName,
+        phoneNumber,
+        driverLicenseNumber,
+        photo,
+      },
+      create: {
+        driverId,
+        fullName,
+        phoneNumber,
+        driverLicenseNumber,
+        photo,
+      },
+    });
+
+    await this.prisma.vehicleInfoPending.upsert({
+      where: { driverId },
+      update: {
+        vehiclePhoto,
+        model,
+        productionYear,
+        seatCount,
+        color,
+        plateNumber,
+        boardNumber,
+      },
+      create: {
+        driverId,
+        vehiclePhoto,
+        model,
+        productionYear,
+        seatCount,
+        color,
+        plateNumber,
+        boardNumber,
+      },
+    });
+
+    return { message: 'Profile update submitted successfully and pending admin approval' };
+  }
+
+
 }

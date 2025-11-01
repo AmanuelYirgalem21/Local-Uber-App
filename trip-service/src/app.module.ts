@@ -8,6 +8,7 @@ import { PassportModule } from '@nestjs/passport';
 import { JwtStrategy } from 'src/common/strategies/jwt.strategy';
 import { RabbitMQModule } from './common/rabbitmq/rabbitmq.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { EarningsModule } from './earnings/earnings.module';
 
 
 
@@ -24,6 +25,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     TripsModule,
     FaresModule,
     RabbitMQModule,
+    EarningsModule,
   ],
   providers: [JwtStrategy],
 })
