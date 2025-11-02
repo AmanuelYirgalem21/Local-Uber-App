@@ -13,3 +13,61 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+
+
+// Enum definition
+enum AppNotificationType {
+  patch
+  minor
+  major
+}
+
+enum NotificationsType {
+  general
+  targeted
+}
+
+// Table definition
+model AppNotification {
+  id         String              @id @default(uuid())
+  type       AppNotificationType
+  version    String              @db.VarChar(20)
+  title      String              @db.VarChar(255)
+  androidUrl String?             @db.VarChar(255)
+  iosUrl     String?             @db.VarChar(255)
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+}
+
+
+enum DriverStatus {
+  initialized
+  active
+  approved
+  suspended
+  agreed
+  completed
+  rejected
+  terminated
+  deleted
+}
+
+model DriverCopy {
+  id          String        @id @default(uuid())
+  driverId    String
+  phoneNumber String
+  status      DriverStatus
+}
+
+
+model Notification {
+  id                String            @id @default(uuid())
+  type              NotificationsType
+  driverIds         Json?             @db.JsonB   // List of driver IDs for targeted notifications
+  deletedDriverIds  Json?             @db.JsonB   // List of drivers who deleted a general notification
+  summary           String            @db.Text
+  content           String            @db.Text
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+}
