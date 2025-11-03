@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Query, UseGuards, Patch, Request, Param, Get } from '@nestjs/common';
+import { Controller, Post, Body, Query, UseGuards, Patch, Request, Param, Get, BadRequestException } from '@nestjs/common';
 import {
   phoneNumberSchema,
   verifyCodeSchema,
@@ -98,6 +98,38 @@ export class AuthController {
     @Body('code') code: string) {
       return this.authService.activate(request.user, code);
 }
+
+
+
+  @Post('admin/login')
+  async adminLogin(@Body() body) {
+    return this.authService.adminLogin(body.email, body.password, body.deviceId);
+  }
+
+
+
+
+
+
+  @Post('admin/forgot-password')
+  async adminForgotPassword(@Body() body) {
+    return this.authService.adminForgotPassword(body.email);
+  }
+
+
+
+
+
+  @Post('admin/reset-password')
+  async adminResetPassword(
+    @Body()
+    body: { token: string; newPassword: string; confirmPassword: string },
+  ) {
+    
+    if (body.newPassword !== body.confirmPassword)
+      throw new BadRequestException('Passwords do not match.');
+    return this.authService.adminResetPassword(body.token, body.newPassword);
+  }
 
 
 

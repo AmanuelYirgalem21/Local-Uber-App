@@ -100,3 +100,37 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkN
 
 ### Send message to TripService via RabbitMQ
 GET http://localhost:3000/auth/emit-hi
+
+
+
+### Admin Login
+POST http://localhost:3000/auth/admin/login
+Content-Type: application/json
+
+{
+  "email": "emmanuelyirgalem27@gmail.com",
+  "password": "54321"
+}
+
+
+
+
+### Admin Forgot Password
+POST http://localhost:3000/auth/admin/forgot-password
+Content-Type: application/json
+
+{
+  "email": "emmanuelyirgalem27@gmail.com"
+}
+
+
+### Admin Reset Password
+POST http://localhost:3000/auth/admin/reset-password
+Content-Type: application/json
+
+{
+  "token": "b5a36a02-5dcb-4a0c-88f0-0eb7b920a9e2",
+  "newPassword": "54321",
+  "confirmPassword": "54321"
+}
+

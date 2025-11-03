@@ -9,7 +9,7 @@ import { CleanupTaskService } from './common/utilities/cleanup-task.service';
 import { JwtStrategy } from 'src/common/strategies/jwt.strategy';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { RabbitMQModule } from './common/rabbitmq/rabbitmq.module';
-// import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
+import { AdminPrivilegesModule } from './admin-privileges/admin-privileges.module';
 
 
 @Module({
@@ -24,6 +24,7 @@ import { RabbitMQModule } from './common/rabbitmq/rabbitmq.module';
     UsersModule,
     AuthModule,
     RabbitMQModule,
+    AdminPrivilegesModule,
   ],
   providers: [CleanupTaskService, JwtStrategy],
 

@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AfroMessageService } from './messaging/afro-message.service';
 import { TelegramGatewayService } from './messaging/telegram-gateway.service';
@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { v4 as uuidv4} from 'uuid';
 import * as bcrypt from "bcrypt";
 import { ClientProxy } from '@nestjs/microservices';
+import { EmailService } from './messaging/email.service';
 
 
 
@@ -19,7 +20,8 @@ export class AuthService {
     private afroService: AfroMessageService,
     private telegramService: TelegramGatewayService,
     private jwtService: JwtService,
-    private config: ConfigService
+    private config: ConfigService,
+    private emailService: EmailService
   ) {}
 
 
@@ -213,7 +215,7 @@ async verifyCode(phoneNumber: string, code: string, deviceId: string) {
     });
   }
   
-  const accessToken = await this.jwtService.signAsync({ driverId: driver.id, deviceId, });
+  const accessToken = await this.jwtService.signAsync({ driverId: driver.id, deviceId });
   const refreshToken = await this.generateAndStoreRefreshToken(driver.id, deviceId);
 
   return {
@@ -461,5 +463,98 @@ async activate (driverInfo:any, code:string){
 
 
 
+
+async adminLogin(email: string, password: string, deviceId: string) {
+    const admin = await this.prisma.adminProfile.findUnique({ where: { email } });
+    if (!admin) throw new NotFoundException('Admin not found.');
+
+    const isMatch = await bcrypt.compare(password, admin.password);
+    if (!isMatch) throw new UnauthorizedException('Invalid credentials.');
+
+    if (admin.status !== 'active') {
+      throw new UnauthorizedException('Account is not active.');
+    }
+
+  const accessToken = await this.jwtService.signAsync({ adminId: admin.id, deviceId });
+  const refreshToken = await this.generateAndStoreRefreshToken(admin.id, deviceId);
+
+    return {
+      ok: true,
+      message: 'Login successful.',
+      admin: {
+        id: admin.id,
+        fullName: admin.fullName,
+        email: admin.email,
+        type: admin.type,
+      },
+      accessToken,
+      refreshToken,
+    };
+  }
+  
+  
+  async adminForgotPassword(email: string) {
+    const admin = await this.prisma.adminProfile.findUnique({ where: { email } });
+    if (!admin) throw new NotFoundException('Admin not found.');
+  
+    const token = uuidv4();
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); 
+    
+    await this.prisma.adminPasswordResetToken.upsert({
+      where: { adminId: admin.id },
+      update: { token, expiresAt },
+      create: { adminId: admin.id, token, expiresAt },
+    });
+    
+    try {
+      const resetUrl = `https://your-frontend/reset-password?token=${token}`;
+      await this.emailService.sendEmail({
+        email: admin.email,
+        subject: 'Password Reset Request',
+        html: `<p>Click <a href="${resetUrl}">here</a> to reset your password.</p>
+             <p>This link will expire in 15 minutes.</p>`,
+      });
+      } catch (error) {
+        throw new BadRequestException('Failed to send password reset email.');
+    }
+
+    return { ok: true, message: 'Password reset link sent to email.' };
+  }
+  
+  
+  
+  
+  
+  
+  
+  
+  async adminResetPassword(token: string, newPassword: string) {
+    const record = await this.prisma.adminPasswordResetToken.findUnique({
+      where: { token },
+      include: { admin: true },
+    });
+    
+    if (!record) throw new BadRequestException('Invalid token.');
+    if (record.expiresAt < new Date()) {
+      throw new BadRequestException('Reset token expired.');
+    }
+    
+
+    const isFirstTime = !record.admin.verifiedAt;
+
+    const hashedPassword = await this.hashCode(newPassword);
+    await this.prisma.adminProfile.update({
+      where: { id: record.adminId },
+      data: {
+        password: hashedPassword,
+        status: 'active',
+      ...(isFirstTime ? { verifiedAt: new Date() } : {}),
+      },
+    });
+
+    await this.prisma.adminPasswordResetToken.delete({ where: { token } });
+
+    return { ok: true, message: 'Password reset successful.' };
+  }
 
 }

@@ -48,7 +48,15 @@ enum ChannelType {
   sms
 }
 
+enum AdminType {
+  general
+  super
+}
 
+enum AdminStatus {
+  pending
+  active
+}
 
 model VerificationCodes {
   id          String    @id @default(uuid())
@@ -193,4 +201,38 @@ model VehicleInfoPending {
   createdAt      DateTime  @default(now())
 
   driver         DriverInfo @relation(fields: [driverId], references: [id], onDelete: Cascade)
+}
+
+
+
+
+
+model AdminProfile {
+  id          String       @id @default(uuid())
+  phoneNumber String       @unique
+  fullName    String       @db.VarChar(100)
+  photo       String?      @db.VarChar(255)
+  type        AdminType
+  email       String       @unique @db.VarChar(255)
+  status      AdminStatus  @default(pending)
+  verifiedAt  DateTime?
+  password    String       @db.VarChar(255)
+
+
+  passwordResetToken AdminPasswordResetToken ?
+
+}
+
+
+
+
+model AdminPasswordResetToken  {
+  id        String       @id @default(uuid())
+  adminId   String
+  token     String       @unique
+  expiresAt DateTime
+
+  admin     AdminProfile @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@unique([adminId])
 }
