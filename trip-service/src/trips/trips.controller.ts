@@ -1,4 +1,4 @@
-import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Post, Query } from '@nestjs/common';
+import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Post, Query, Param } from '@nestjs/common';
 import { MessagePattern } from '@nestjs/microservices';
 import { TripsService } from './trips.service';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
@@ -33,16 +33,46 @@ export class TripsController {
     return this.tripsService.createOrUpdateDriver(payload);
   }
   
+
+
+
+
+
+
+
+
+
+
   
   @MessagePattern('driver.state.change')
   async handleDriverStateChange(payload: any) {
     return this.tripsService.createOrUpdateDriver(payload);
   }
 
+
+
+
+
+
+
+
+
+
+
   @MessagePattern('check-driver-trip')
   async checkDriverTrip(payload: any) {
     return this.tripsService.checkDriverTrip(payload.driverId);
   }
+
+
+
+
+
+
+
+
+
+
 
 
   @Get('summary')
@@ -53,6 +83,16 @@ export class TripsController {
     return this.tripsService.getTripSummary(request.user);
 
   }
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -73,6 +113,13 @@ export class TripsController {
 
 
 
+
+
+
+
+
+
+
   @Patch('update')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('active')
@@ -86,6 +133,13 @@ export class TripsController {
       routePoints,
     );
   }
+
+
+
+
+
+
+
 
 
   @Patch('end')
@@ -104,6 +158,11 @@ export class TripsController {
 }
 
 
+
+
+
+
+
   @Get('history')
   async getTripHistory(
     @Request() req,
@@ -113,5 +172,108 @@ export class TripsController {
     const driverId = req.user.id;
     return this.tripsService.getTripHistory(driverId, Number(page), Number(limit));
   }
+
+
+
+
+
+
+
+  // @Get('active-trips')
+  // async getActiveTrips(
+  //   @Query('name') name?: string,
+  //   @Query('phoneNumber') phoneNumber?: string,
+  //   @Query('page') page?: string,
+  //   @Query('limit') limit?: string,
+  // ) {
+  //   return this.tripsService.getActiveTrips({
+  //     name,
+  //     phoneNumber,
+  //     page: page ? parseInt(page) : undefined,
+  //     limit: limit ? parseInt(limit) : undefined,
+  //   });
+  // }
+  
+  
+  @Get('active-trips')
+async getActiveTrips(
+  @Query('name') name?: string,
+  @Query('phoneNumber') phoneNumber?: string,
+  @Query('page') page?: string,
+  @Query('limit') limit?: string,
+  @Query('lat') lat?: string,    // optional latitude
+  @Query('lng') lng?: string,    // optional longitude
+) {
+  return this.tripsService.getActiveTrips({
+    name,
+    phoneNumber,
+    page: page ? parseInt(page) : undefined,
+    limit: limit ? parseInt(limit) : undefined,
+    centerLat: lat ? parseFloat(lat) : undefined,
+    centerLng: lng ? parseFloat(lng) : undefined,
+  });
+}
+  
+  
+  
+  
+  
+  
+  
+  async getTripHistoryAdmin(
+    @Query('name') name?: string,
+    @Query('phoneNumber') phoneNumber?: string,
+    @Query('status') status?: string,
+    @Query('fareMin') fareMin?: string,
+    @Query('fareMax') fareMax?: string,
+    @Query('distanceMin') distanceMin?: string,
+    @Query('distanceMax') distanceMax?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.tripsService.getTripHistoryAdmin({
+      name,
+      phoneNumber,
+      status,
+      fareMin: fareMin ? Number(fareMin) : undefined,
+      fareMax: fareMax ? Number(fareMax) : undefined,
+      distanceMin: distanceMin ? Number(distanceMin) : undefined,
+      distanceMax: distanceMax ? Number(distanceMax) : undefined,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 10,
+    });
+  }
+
+
+
+
+  @Get(':tripId/detail')
+  async getTripDetail(@Param('tripId') tripId: string) {
+    return this.tripsService.getTripDetail(tripId);
+  }
+
+
+
+
+  @Get('export')
+  async exportTripHistory(
+    @Query('startDate') startDate: string,
+    @Query('endDate') endDate: string,
+  ) {
+    return this.tripsService.exportTripHistoryToCSV({ startDate, endDate });
+  }
+
+
+
+
+  // @Get('online-drivers')
+  // async getOnlineDrivers(
+  //   @Query('name') name?: string,
+  //   @Query('phoneNumber') phoneNumber?: string,
+  //   @Query('page') page?: number,
+  //   @Query('limit') limit?: number
+  // ) {
+  //   return this.tripsService.getOnlineDrivers({ name, phoneNumber, page, limit });
+  // }
 
 }

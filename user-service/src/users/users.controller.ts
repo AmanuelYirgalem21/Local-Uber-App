@@ -119,6 +119,87 @@ export class UsersController {
   async requestProfileUpdate(@Request() request, @Body() body: any) {
     return this.usersService.requestProfileUpdate(request.user, body);
   }
+  
+  
+
+
+
+//   @Get('online-drivers')
+//   async getOnlineDrivers(
+//     @Query('name') name?: string,
+//     @Query('phoneNumber') phoneNumber?: string,
+//     @Query('page') page?: number,
+//     @Query('limit') limit?: number,
+//   ) {
+//     return this.usersService.getOnlineDrivers({ name, phoneNumber, page, limit });
+// }
+
+
+
+
+@Get('online-drivers')
+async getOnlineDrivers(
+  @Query('name') name?: string,
+  @Query('phoneNumber') phoneNumber?: string,
+  @Query('page') page?: number,
+  @Query('limit') limit?: number,
+  @Query('lat') lat?: string,   // optional latitude
+  @Query('lng') lng?: string,   // optional longitude
+) {
+  return this.usersService.getOnlineDrivers({
+    name,
+    phoneNumber,
+    page,
+    limit,
+    centerLat: lat ? parseFloat(lat) : undefined,
+    centerLng: lng ? parseFloat(lng) : undefined,
+  });
+}
+
+
+
+
+@Get('drivers/admin')
+async getDriversAdmin(
+  @Query('name') name?: string,
+  @Query('phoneNumber') phoneNumber?: string,
+  @Query('status') status?: string,
+  @Query('minBalance') minBalance?: number,
+  @Query('maxBalance') maxBalance?: number,
+  @Query('updateRequest') updateRequest?: boolean,
+  @Query('sortByEarnings') sortByEarnings?: 'asc' | 'desc',
+  @Query('page') page?: number,
+  @Query('limit') limit?: number,
+) {
+  return this.usersService.getDriversAdmin({
+    name,
+    phoneNumber,
+    status,
+    minBalance,
+    maxBalance,
+    updateRequest,
+    sortByEarnings,
+    page,
+    limit,
+  });
+}
+
+
+
+
+
+
+@Get('export')
+async exportDrivers(
+  @Query('startDate') startDate?: string,
+  @Query('endDate') endDate?: string,
+) {
+  return this.usersService.exportDriversToCsv({ startDate, endDate });
+}
+
+
+
+
 }
 
 

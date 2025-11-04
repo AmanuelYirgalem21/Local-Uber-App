@@ -53,6 +53,7 @@ model Trips {
   pickupLocation       String      @db.VarChar(255)
   pickupAt             DateTime
   routePoints          Json?
+  lastLocation         Json?       // stores last point { lat, lng }
   dropoffLocation      String?     @db.VarChar(255)
   dropoffAt            DateTime?
 }
@@ -93,6 +94,7 @@ model DriverCopy {
   photo       String      @db.VarChar(255)
   state       DeviceState @default(offline)
   status      DriverStatus  
+  lastLocation  Json     
 
 
 

@@ -58,6 +58,11 @@ enum AdminStatus {
   active
 }
 
+
+
+
+
+
 model VerificationCodes {
   id          String    @id @default(uuid())
   phoneNumber String    @unique
@@ -66,6 +71,10 @@ model VerificationCodes {
   expiresAt   DateTime
   createdAt   DateTime  @default(now())
 }
+
+
+
+
 
 
 model DriverInfo {
@@ -80,7 +89,10 @@ model DriverInfo {
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
   rejectionReason      String?     
-  Balance              Decimal       @default(0)
+  balance              Decimal       @default(0)
+  lastLocation         Json?    
+  approvedAt           DateTime?
+
 
   refreshTokens RefreshToken[]
   vehicleInfo   VehicleInfo?
@@ -92,6 +104,11 @@ model DriverInfo {
   vehiclePending       VehicleInfoPending?
 
 }
+
+
+
+
+
 
 
 model DriverDevice {
@@ -166,6 +183,9 @@ model Passenger {
 
 
 
+
+
+
 model Feedback {
   id        String   @id @default(uuid())
   driverId  String
@@ -174,6 +194,11 @@ model Feedback {
 
   driver    DriverInfo @relation(fields: [driverId], references: [id], onDelete: Cascade)
 }
+
+
+
+
+
 
 
 model DriverProfilePending {
@@ -187,6 +212,10 @@ model DriverProfilePending {
 
   driver              DriverInfo @relation(fields: [driverId], references: [id], onDelete: Cascade)
 }
+
+
+
+
 
 model VehicleInfoPending {
   id             String    @id @default(uuid())
