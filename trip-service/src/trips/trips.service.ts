@@ -6,6 +6,8 @@ import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import dayjs from 'dayjs';
 import { AwsCsvService } from 'src/common/utilities/aws-csv.service';
+import { driverActivatedSchema, driverStateChangeSchema, checkDriverTripSchema } from './schemas/driver-schema';
+import { z } from 'zod';
 
 
 
@@ -44,41 +46,81 @@ export class TripsService {
     
 
 
-  async createOrUpdateDriver(driver: any) {
-    const { driverId, deviceId, phoneNumber, fullName, photo, status, state } = driver;
 
-    if (status !== 'active') {
-      throw new ForbiddenException('Driver is not active and cannot be updated');
-   }
 
-    return this.prisma.driverCopy.upsert({
-      where: { driverId_deviceId: { driverId, deviceId } },
-      update: { state },
-      create: { driverId, deviceId, phoneNumber, fullName, photo, state },
+
+async copyDriver(driver: any) {
+  const { driverId, deviceId, phoneNumber, fullName, photo, status, state } = driver;
+
+  if (status !== 'active') {
+    throw new ForbiddenException('Driver is not active and cannot be updated');
+  }
+
+  const existing = await this.prisma.driverCopy.findUnique({
+    where: { driverId_deviceId: { driverId, deviceId } },
+  });
+
+  if (existing) {
+    return { ok: true, message: 'Driver already exists in Trip Service' };
+  }
+
+  return this.prisma.driverCopy.create({
+    data: { driverId, deviceId, phoneNumber, fullName, photo, state, status },
+  });
+}
+
+
+
+
+
+
+
+
+async handleDriverStateChange(payload: z.infer<typeof driverStateChangeSchema>) {
+  const { driverId, deviceId, state, currentLocation } = payload;
+
+  const driverCopy = await this.prisma.driverCopy.findUnique({
+    where: { driverId_deviceId: { driverId, deviceId } },
+  });
+
+  if (!driverCopy)
+    return { ok: false, message: 'Driver not found in Trip Service' };
+
+  if (state === 'online') {
+    await this.prisma.driverCopy.updateMany({
+      where: {
+        driverId,
+        deviceId: { not: deviceId },
+        state: 'online',
+      },
+      data: { state: 'offline' },
     });
   }
 
+  await this.prisma.driverCopy.update({
+    where: { driverId_deviceId: { driverId, deviceId } },
+    data: { state, currentLocation },
+  });
+
+  return { ok: true, message: 'Driver state updated successfully' };
+}
 
 
-
-
-
-  async checkDriverTrip(driver: any) {
-    const { driverId } = driver;
+  async checkDriverActiveTrip(payload: z.infer<typeof checkDriverTripSchema>) {
+    const { driverId } = payload;
 
     const activeTrip = await this.prisma.trips.findFirst({
       where: { driverId, status: 'inRoute' },
     });
-    
+
+
     if (activeTrip) {
       return true;
     } else {
       return false;
     }
-  
+
   }
-  
-  
   
   
   
@@ -174,30 +216,51 @@ async getTripSummary(driver: any) {
 
 
 
-
-
-  async startTrip(
-    driver: any,
-    passengerPhoneNumber: string,
-    pickupLocation: string,
-    pickupAt: Date,
-    dropoffLocation: string,
-  ) {
-    const { id: driverId, deviceId } = driver;
-
-    const trip = await this.prisma.trips.create({
+  async createPassengerCopy(payload: { id: string; phoneNumber: string; photo?: string }) {
+    return this.prisma.passengerCopy.create({
       data: {
-        driverId,
-        passengerPhoneNumber,
-        pickupLocation,
-        pickupAt,
-        dropoffLocation,
-        status: 'inRoute', 
+        id: payload.id,
+        phoneNumber: payload.phoneNumber,
+        photo: payload.photo,
       },
     });
-
-    return trip;
   }
+
+
+
+
+
+async startTrip(
+  driver: any,
+  passengerPhoneNumber: string,
+  pickupLocation: string,
+  pickupAt: Date,
+  dropoffLocation: string,
+) {
+  const { id: driverId, deviceId } = driver;
+
+  // 1️⃣ Create the trip
+  const trip = await this.prisma.trips.create({
+    data: {
+      driverId,
+      passengerPhoneNumber,
+      pickupLocation,
+      pickupAt,
+      dropoffLocation,
+      status: 'inRoute',
+    },
+  });
+
+  // 2️⃣ Tell user service to create passenger if not exists
+  this.userClient.emit('passenger.ensureExists', { phoneNumber: passengerPhoneNumber });
+
+  return trip;
+}
+
+
+
+
+
 
 
 
@@ -207,41 +270,37 @@ async updateTrip(
   tripId: string,
   fare: number,
   distance: number,
-  routePoints: any[],
+  currentLocation: { lat: number; lng: number },
 ) {
   const { id: driverId } = driver;
 
-  const trip = await this.prisma.trips.findUnique({
-    where: { id: tripId },
-  });
-
-  if (!trip) {
-    throw new NotFoundException('Trip not found.');
-  }
-
-  if (trip.driverId !== driverId) {
-    throw new ForbiddenException('You are not allowed to update this trip.');
-  }
-
-  if (trip.status !== 'inRoute') {
-    throw new BadRequestException('This trip is already completed.');
-  }
+  const trip = await this.prisma.trips.findUnique({ where: { id: tripId } });
+  if (!trip) throw new NotFoundException('Trip not found.');
+  if (trip.driverId !== driverId) throw new ForbiddenException('Not allowed.');
+  if (trip.status !== 'inRoute') throw new BadRequestException('Trip already completed.');
 
   const now = new Date();
   const durationHours = Math.floor((now.getTime() - trip.pickupAt.getTime()) / 3600000);
 
-  const updatedTrip = await this.prisma.trips.update({
+  // Append new location to existing routePoints
+const existingPoints = Array.isArray(trip.routePoints) ? trip.routePoints : [];
+const updatedRoutePoints = [...existingPoints, currentLocation];
+
+  return this.prisma.trips.update({
     where: { id: trip.id },
     data: {
       fare,
       distance,
       duration: durationHours,
-      routePoints,
+      routePoints: updatedRoutePoints,
+      lastLocation: currentLocation,
     },
   });
-
-  return updatedTrip;
 }
+
+
+
+
 
 
 
@@ -254,7 +313,7 @@ async endTrip(
   fare: number,
   distance: number,
   dropoffLocation: string,
-  routePoints: any[],
+  currentLocation: { lat: number; lng: number },
 ) {
   const { id: driverId } = driver;
 
@@ -276,8 +335,14 @@ async endTrip(
 
   const dropoffAt = new Date();
 
-  const durationHours = Math.floor((dropoffAt.getTime() - trip.pickupAt.getTime()) / 3600000);
+  // Calculate duration in minutes instead of hours for better accuracy
+  const durationMinutes = Math.floor((dropoffAt.getTime() - trip.pickupAt.getTime()) / 60000);
 
+  // Append final location to routePoints
+  const existingPoints = Array.isArray(trip.routePoints) ? trip.routePoints : [];
+  const updatedRoutePoints = [...existingPoints, currentLocation];
+
+  // Update the trip as completed
   const updatedTrip = await this.prisma.trips.update({
     where: { id: trip.id },
     data: {
@@ -285,18 +350,15 @@ async endTrip(
       fare,
       distance,
       dropoffLocation,
-      routePoints,
+      routePoints: updatedRoutePoints,
       dropoffAt,
-      duration: durationHours,
+      duration: durationMinutes,
+      lastLocation: currentLocation, // store final position separately for quick lookup
     },
   });
 
   return updatedTrip;
 }
-
-
-
-
 
 
 
@@ -801,6 +863,51 @@ async getActiveTrips(params: {
 //   };
 // }
 
+async getDriverTrips(driverId: string, page = 1, limit = 10) {
+    // ✅ Check if driver exists in DriverCopy table
+    const driver = await this.prisma.driverCopy.findUnique({
+      where: { id: driverId },
+      select: { id: true, fullName: true, phoneNumber: true },
+    });
 
+    if (!driver) throw new NotFoundException('Driver not found.');
+
+    const offset = (page - 1) * limit;
+
+    const [trips, total] = await Promise.all([
+      this.prisma.trips.findMany({
+        where: { driverId },
+        orderBy: { pickupAt: 'desc' },
+        skip: offset,
+        take: limit,
+        select: {
+          id: true,
+          passengerPhoneNumber: true,
+          fare: true,
+          distance: true,
+          duration: true,
+          status: true,
+          pickupLocation: true,
+          dropoffLocation: true,
+          pickupAt: true,
+          dropoffAt: true,
+          routePoints: true,
+        },
+      }),
+      this.prisma.trips.count({ where: { driverId } }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      driver,
+      pagination: {
+        total,
+        page,
+        totalPages,
+      },
+      trips,
+    };
+  }
 
 }

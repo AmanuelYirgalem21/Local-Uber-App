@@ -56,6 +56,8 @@ model Trips {
   lastLocation         Json?       // stores last point { lat, lng }
   dropoffLocation      String?     @db.VarChar(255)
   dropoffAt            DateTime?
+
+  driver   DriverCopy   @relation(fields: [driverId], references: [id])
 }
 
 
@@ -86,17 +88,22 @@ model Holiday {
 
 
 model DriverCopy {
-  id          String      @id @default(uuid())
-  driverId    String
-  deviceId    String
-  phoneNumber String
-  fullName    String      @db.VarChar(100)
-  photo       String      @db.VarChar(255)
-  state       DeviceState @default(offline)
-  status      DriverStatus  
-  lastLocation  Json     
+  id                String      @id @default(uuid())
+  driverId          String
+  deviceId          String
+  phoneNumber       String
+  fullName          String      @db.VarChar(100)
+  photo             String      @db.VarChar(255)
+  state             DeviceState @default(offline)
+  status            DriverStatus  
+  currentLocation   Json?
 
+
+  trips Trips[]
+     
 
 
   @@unique([driverId, deviceId])
 }
+
+

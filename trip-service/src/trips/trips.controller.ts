@@ -1,69 +1,49 @@
-import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Post, Query, Param } from '@nestjs/common';
+import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Post, Query, Param} from '@nestjs/common';
 import { MessagePattern } from '@nestjs/microservices';
 import { TripsService } from './trips.service';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { StatusGuard } from 'src/common/guards/status.guard';
 import { Status } from 'src/common/decorators/status.decorator';
-import { EventPattern } from '@nestjs/microservices';
+import { EventPattern, Payload } from '@nestjs/microservices';
+import { driverActivatedSchema, driverStateChangeSchema, checkDriverTripSchema } from './schemas/driver-schema';
+import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
+import { z } from 'zod';
 
 
 @Controller('trips')
 export class TripsController {
   constructor(private readonly tripsService: TripsService) {}
 
-  // @UseGuards(JwtAuthGuard)
-  // @Get('summary/today')
-  // async getTodaySummary(@Request() request) {
-  //   const driverId = request.user.id;
-  //   return this.tripsService.getTodaySummary(driverId);
-  // }
-
-  // @UseGuards(JwtAuthGuard)
-  // @Get('passenger-info')
-  // async getPassengerInfo(@Request() request) {
-  //   const driverId = request.user.id;
-  //   return this.tripsService.getTodaySummary(driverId);
-  // }
 
 
 
-
-  @EventPattern('driver-activated')
-  async handleDriverActivated(payload: any) {
-    return this.tripsService.createOrUpdateDriver(payload);
+  @EventPattern('driver.activated')
+  async handleDriverActivated(
+    @Payload(new ZodValidationPipe(driverActivatedSchema)) payload: z.infer<typeof driverActivatedSchema>
+  ) {
+    return this.tripsService.copyDriver(payload);
   }
-  
 
 
 
 
 
-
-
-
-
-
-  
   @MessagePattern('driver.state.change')
-  async handleDriverStateChange(payload: any) {
-    return this.tripsService.createOrUpdateDriver(payload);
+  async handleDriverStateChange(
+    @Payload(new ZodValidationPipe(driverStateChangeSchema)) payload: z.infer<typeof driverStateChangeSchema>,
+  ) {
+    return this.tripsService.handleDriverStateChange(payload);
   }
 
 
 
 
-
-
-
-
-
-
-
-  @MessagePattern('check-driver-trip')
-  async checkDriverTrip(payload: any) {
-    return this.tripsService.checkDriverTrip(payload.driverId);
+  @MessagePattern('driver.trip.check')
+  async handleCheckDriverTrip(
+    @Payload(new ZodValidationPipe(checkDriverTripSchema)) payload: z.infer<typeof checkDriverTripSchema>,
+  ) {
+    return this.tripsService.checkDriverActiveTrip(payload);
   }
-
 
 
 
@@ -88,7 +68,10 @@ export class TripsController {
 
 
 
-
+  @EventPattern('passenger.created')
+  async handleNewPassengerEvent(@Payload() payload: { id: string; phoneNumber: string; photo?: string }) {
+    await this.tripsService.createPassengerCopy(payload);
+  }
 
 
 
@@ -120,17 +103,43 @@ export class TripsController {
 
 
 
+  // @Patch('update')
+  // @UseGuards(JwtAuthGuard, StatusGuard)
+  // @Status('active')
+  // async updateTrip(@Request() request, @Body() body: any) {
+  //   const { tripId, fare, distance, routePoints, currentLocation  } = body;
+  //   return this.tripsService.updateTrip(
+  //     request.user,
+  //     tripId,
+  //     fare,
+  //     distance,
+  //     routePoints,
+  //     currentLocation,
+  //   );
+  // }
+
+
+
   @Patch('update')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('active')
-  async updateTrip(@Request() request, @Body() body: any) {
-    const { tripId, fare, distance, routePoints } = body;
+  async updateTrip(
+    @Request() request,
+    @Body() body: {
+      tripId: string;
+      fare: number;
+      distance: number;
+      currentLocation: { lat: number; lng: number };
+    },
+  ) {
+    const { tripId, fare, distance, currentLocation } = body;
+
     return this.tripsService.updateTrip(
       request.user,
       tripId,
       fare,
       distance,
-      routePoints,
+      currentLocation,
     );
   }
 
@@ -141,22 +150,38 @@ export class TripsController {
 
 
 
+//   @Patch('end')
+//   @UseGuards(JwtAuthGuard, StatusGuard)
+//   @Status('active')
+//   async endTrip(@Request() request, @Body() body: any) {
+//     const { tripId, fare, distance, dropoffLocation, routePoints } = body;
+//     return this.tripsService.endTrip(
+//       request.user,
+//       tripId,
+//       fare,
+//       distance,
+//       dropoffLocation,
+//       routePoints,
+//   );  
+// }
 
-  @Patch('end')
-  @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('active')
-  async endTrip(@Request() request, @Body() body: any) {
-    const { tripId, fare, distance, dropoffLocation, routePoints } = body;
-    return this.tripsService.endTrip(
-      request.user,
-      tripId,
-      fare,
-      distance,
-      dropoffLocation,
-      routePoints,
-  );  
+
+
+@Patch('end')
+@UseGuards(JwtAuthGuard, StatusGuard)
+@Status('active')
+async endTrip(@Request() request, @Body() body: any) {
+  const { tripId, fare, distance, dropoffLocation, currentLocation } = body;
+
+  return this.tripsService.endTrip(
+    request.user,
+    tripId,
+    fare,
+    distance,
+    dropoffLocation,
+    currentLocation, 
+  );
 }
-
 
 
 
@@ -178,22 +203,6 @@ export class TripsController {
 
 
 
-
-  // @Get('active-trips')
-  // async getActiveTrips(
-  //   @Query('name') name?: string,
-  //   @Query('phoneNumber') phoneNumber?: string,
-  //   @Query('page') page?: string,
-  //   @Query('limit') limit?: string,
-  // ) {
-  //   return this.tripsService.getActiveTrips({
-  //     name,
-  //     phoneNumber,
-  //     page: page ? parseInt(page) : undefined,
-  //     limit: limit ? parseInt(limit) : undefined,
-  //   });
-  // }
-  
   
   @Get('active-trips')
 async getActiveTrips(
@@ -276,4 +285,23 @@ async getActiveTrips(
   //   return this.tripsService.getOnlineDrivers({ name, phoneNumber, page, limit });
   // }
 
+
+
+  @Get('driver/:driverId')
+  async getDriverTrips(
+    @Param('driverId') driverId: string,
+    @Query('page') page = '1',
+    @Query('limit') limit = '10',
+  ) {
+    return this.tripsService.getDriverTrips(driverId, Number(page), Number(limit));
+  }
+
+
+
+
+
+  @EventPattern('say.hi')
+  handleSayHi(@Payload() data: any) {
+    console.log('Received from User Service:', data.message);
+  }
 }

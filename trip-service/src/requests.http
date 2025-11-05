@@ -3,3 +3,51 @@ GET http://localhost:3001/fares
 Content-Type: application/json
 
 
+### Get Summery
+GET http://localhost:3001/trips/summary
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjZmMDQ5MzlkLWYzOTEtNGY1OS04MmNkLWI5OGQzYzg0YjIwMiIsImRldmljZUlkIjoiMTIzNDU2Nzg5IiwiaWF0IjoxNzYyMzY3NzQ3LCJleHAiOjE3NjI0MDM3NDd9.21ki3E_tAjcm8xBfA2NvtsrwLkakUXt5wb9zWVv_AZ8
+
+
+
+### Start-Trip
+POST http://localhost:3001/trips/start
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjZmMDQ5MzlkLWYzOTEtNGY1OS04MmNkLWI5OGQzYzg0YjIwMiIsImRldmljZUlkIjoiMTIzNDU2Nzg5IiwiaWF0IjoxNzYyMzY3NzQ3LCJleHAiOjE3NjI0MDM3NDd9.21ki3E_tAjcm8xBfA2NvtsrwLkakUXt5wb9zWVv_AZ8
+
+{
+  "phoneNumber": "+251911223344",
+  "pickupLocation": "Addis Ababa, Bole",
+  "pickupAt": "2025-11-05T15:00:00.000Z",
+  "dropoffLocation": "Addis Ababa, Piazza"
+}
+
+
+
+
+### Update-Trip
+PATCH http://localhost:3001/trips/update
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjZmMDQ5MzlkLWYzOTEtNGY1OS04MmNkLWI5OGQzYzg0YjIwMiIsImRldmljZUlkIjoiMTIzNDU2Nzg5IiwiaWF0IjoxNzYyMzY3NzQ3LCJleHAiOjE3NjI0MDM3NDd9.21ki3E_tAjcm8xBfA2NvtsrwLkakUXt5wb9zWVv_AZ8
+
+{
+  "tripId": "fea45609-9800-4b23-b726-10328aeb0dda",
+  "fare": 150.0,
+  "distance": 4.2,
+  "currentLocation": { "lat": 9.035, "lng": 38.745 }
+}
+
+
+
+### End-Trip
+PATCH http://localhost:3001/trips/end
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjZmMDQ5MzlkLWYzOTEtNGY1OS04MmNkLWI5OGQzYzg0YjIwMiIsImRldmljZUlkIjoiMTIzNDU2Nzg5IiwiaWF0IjoxNzYyMzY3NzQ3LCJleHAiOjE3NjI0MDM3NDd9.21ki3E_tAjcm8xBfA2NvtsrwLkakUXt5wb9zWVv_AZ8
+
+{
+  "tripId": "fea45609-9800-4b23-b726-10328aeb0dda",
+  "fare": 150.50,
+  "distance": 6.4,
+  "dropoffLocation": "Bole Atlas, Addis Ababa",
+  "currentLocation": { "lat": 9.0123, "lng": 38.7654 }
+}
