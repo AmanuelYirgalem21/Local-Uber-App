@@ -2,7 +2,7 @@ import { Controller, Post, Body, Query, UseGuards, Patch, Request, Param, Get, B
 import {
   phoneNumberSchema,
   verifyCodeSchema,
-  sourceQuerySchema,
+  activateCodeSchema,
   refreshTokenSchema } from './schemas/auth-schema ';  
 import { AuthService } from './auth.service';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
@@ -19,17 +19,11 @@ export class AuthController {
 
 
 
-  @Post('send-code')
-  async sendCode(
+  @Post('send-otp')
+  async sendOTPCode(
     @Body(new ZodValidationPipe(phoneNumberSchema)) body: z.infer<typeof phoneNumberSchema>,
-    @Query('source', new ZodValidationPipe(sourceQuerySchema)) query: z.infer<typeof sourceQuerySchema>,
   ) {
-    if (query === 'driver') {
-      return this.authService.sendUserRequestedCode(body.phoneNumber);
-    } else {
-      return this.authService.sendUserRequestedCode(body.phoneNumber);
-    }
-
+      return this.authService.sendOTPCode(body.phoneNumber);
   }
 
 
@@ -38,7 +32,7 @@ export class AuthController {
 
 
   
-  @Post('refresh')
+  @Post('refresh-token')
   async refresh(
     @Body(new ZodValidationPipe(refreshTokenSchema))body: z.infer<typeof refreshTokenSchema>,) {
     return this.authService.refreshAccessToken(body.driverId, body.deviceId, body.refreshToken);
@@ -51,11 +45,11 @@ export class AuthController {
 
   
 
-  @Post('verify-code')
+  @Post('verify-otp')
   async verify(
     @Body(new ZodValidationPipe(verifyCodeSchema)) body: z.infer<typeof verifyCodeSchema>,
   ) {
-    return this.authService.verifyCode(body.phoneNumber, body.code, body.deviceId);
+    return this.authService.verifyOTPCode(body.phoneNumber, body.code, body.deviceId);
   }
   
   
@@ -63,9 +57,11 @@ export class AuthController {
 
 
 
+
+
   @Get('activation-status')
   @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('rejected', 'approved') 
+  @Status('rejected', 'approved', 'completed') 
   async activationStatus(
     @Request() request: any) {
     const { id, status, rejectionReason } = request.user;
@@ -79,8 +75,6 @@ export class AuthController {
   
   
   @Patch('send-activation/:id')
-  // @UseGuards(JwtAuthGuard, StatusGuard)
-  // @Status('rejected', 'approved') 
   async generateActivationCode(@Param('id') driverId: string) {
     return this.authService.generateActivationCode(driverId)
   }
@@ -89,15 +83,20 @@ export class AuthController {
 
 
 
+
   
+
   @Patch('activate')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('approved') 
   async activate(
     @Request() request: any, 
-    @Body('code') code: string) {
-      return this.authService.activate(request.user, code);
-}
+    @Body(new ZodValidationPipe(activateCodeSchema)) body: z.infer<typeof activateCodeSchema>
+  ) {
+    return this.authService.activate(request.user, body.code);
+  }
+
+
 
 
 
@@ -130,6 +129,17 @@ export class AuthController {
       throw new BadRequestException('Passwords do not match.');
     return this.authService.adminResetPassword(body.token, body.newPassword);
   }
+
+
+
+
+
+
+
+
+
+
+
 
 
 

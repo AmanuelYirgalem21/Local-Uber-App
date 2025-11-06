@@ -123,6 +123,7 @@ async updateProfile(driverId: string, data: z.infer<typeof updateProfileSchema>)
         data: {
             fullName: data.fullName,
             driverLicenseNumber: data.driverLicenseNumber,
+            photo: data.photo,
             status: "completed",
         },
     });
@@ -166,10 +167,22 @@ async updateProfile(driverId: string, data: z.infer<typeof updateProfileSchema>)
 
 
 
+  async ensurePassengerExists(phoneNumber: string) {
+    const existing = await this.prisma.passenger.findUnique({
+      where: { phoneNumber },
+    });
+
+    if (!existing) {
+      return this.prisma.passenger.create({ data: { phoneNumber } });
+    }
+
+    return existing;
+  }
 
 
 
-async toggleDriverState(driverInfo: any, targetState: 'online' | 'offline') {
+
+async toggleDriverState(driverInfo: any, targetState: 'online' | 'offline',  currentLocation: { lat: number; lng: number },) {
     const { driverId, deviceId, status } = driverInfo;
     
     if (targetState === 'online') {
@@ -187,7 +200,7 @@ async toggleDriverState(driverInfo: any, targetState: 'online' | 'offline') {
         if (!onlineDevice) {
             await this.prisma.driverDevice.update({
                 where: { driverId_deviceId: { driverId, deviceId } },
-                data: { state: 'online' },
+                data: { state: 'online' , currentLocation },
             });
             
             await firstValueFrom(
@@ -196,6 +209,7 @@ async toggleDriverState(driverInfo: any, targetState: 'online' | 'offline') {
                     deviceId,
                     status,
                     state: 'online',
+                    currentLocation ,
                 })
             );
             
@@ -203,7 +217,7 @@ async toggleDriverState(driverInfo: any, targetState: 'online' | 'offline') {
         }
         
         const hasActiveTrip = await firstValueFrom(
-            this.tripClient.send('check-driver-trip', { driverId })
+            this.tripClient.send('driver.trip.check', { driverId })
         );
         
         if (hasActiveTrip) {
@@ -220,7 +234,7 @@ async toggleDriverState(driverInfo: any, targetState: 'online' | 'offline') {
         
         await this.prisma.driverDevice.update({
             where: { driverId_deviceId: { driverId, deviceId } },
-            data: { state: 'online' },
+            data: { state: 'online' , currentLocation },
         });
         
         await firstValueFrom(
@@ -229,6 +243,7 @@ async toggleDriverState(driverInfo: any, targetState: 'online' | 'offline') {
                 deviceId,
                 status,
                 state: 'online',
+                currentLocation ,
             })
         );
         
@@ -250,18 +265,18 @@ async toggleDriverState(driverInfo: any, targetState: 'online' | 'offline') {
         }
         
         const hasActiveTrip = await firstValueFrom(
-            this.tripClient.send('check-driver-trip', { driverId })
+            this.tripClient.send('driver.trip.check', { driverId })
         );
         
         if (hasActiveTrip) {throw new BadRequestException("You can't go offline while in an active trip");}
 
         await this.prisma.driverDevice.update({
             where: { driverId_deviceId: { driverId, deviceId } },
-            data: { state: 'offline' },
-        });
+            data: { state: 'offline' , currentLocation },
+                 });
         
         await firstValueFrom(
-            this.tripClient.send('driver.state.change', { driverId, deviceId, status, state: 'offline' })
+            this.tripClient.send('driver.state.change', { driverId, deviceId, status, state: 'offline' , currentLocation })
         );
         
         return { message: 'Device is now offline' };
@@ -274,15 +289,36 @@ async toggleDriverState(driverInfo: any, targetState: 'online' | 'offline') {
 
 
 
+
+
+
+
+
+
+
+
+
 async getDriverInfo(driverId: string) {
     return this.prisma.driverInfo.findUnique({
         where: { id: driverId },
         select: {
-            Balance: true,
+            balance: true,
             emergencyPhoneNumber: true,
         },
     });
 }
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -309,6 +345,12 @@ async submitFeedback(driverId: string, feedback: string) {
     return { message: 'Feedback submitted successfully' };
   }
   
+
+
+
+
+
+
   
   async deleteDriver(driverId: string) {
     const driver = await this.prisma.driverInfo.findUnique({
@@ -327,6 +369,18 @@ async submitFeedback(driverId: string, feedback: string) {
     return { message: 'Driver deleted successfully' };
 
 }
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -516,6 +570,20 @@ async getOnlineDrivers(params: {
 }
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 async getDriversAdmin(params: {
   name?: string;
   phoneNumber?: string;
@@ -595,6 +663,10 @@ async getDriversAdmin(params: {
 
 
 
+
+
+
+
 async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
   const { startDate, endDate } = params;
 
@@ -635,6 +707,266 @@ async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
   return { url: fileUrl };
 }
 
+
+
+
+
+  async getDriverDetails(driverId: string) {
+    const driver = await this.prisma.driverInfo.findUnique({
+      where: { id: driverId },
+      include: {
+        vehicleInfo: true,
+        profilePending: true,
+        vehiclePending: true,
+      },
+    });
+
+    if (!driver) {
+      throw new NotFoundException('Driver not found');
+    }
+
+    return {
+      id: driver.id,
+      fullName: driver.fullName,
+      phoneNumber: driver.phoneNumber,
+      status: driver.status,
+      driverLicenseNumber: driver.driverLicenseNumber,
+      emergencyPhoneNumber: driver.emergencyPhoneNumber,
+      balance: driver.balance,
+      photo: driver.photo,
+      createdAt: driver.createdAt,
+      approvedAt: driver.approvedAt,
+      rejectionReason: driver.rejectionReason,
+      vehicle: driver.vehicleInfo
+        ? {
+            model: driver.vehicleInfo.model,
+            color: driver.vehicleInfo.color,
+            plateNumber: driver.vehicleInfo.plateNumber,
+            boardNumber: driver.vehicleInfo.boardNumber,
+            seatCount: driver.vehicleInfo.seatCount,
+            productionYear: driver.vehicleInfo.productionYear,
+            vehiclePhoto: driver.vehicleInfo.vehiclePhoto,
+          }
+        : null,
+      pendingUpdates: {
+        profile: driver.profilePending ?? null,
+        vehicle: driver.vehiclePending ?? null,
+      },
+    };
+  }
+
+
+
+
+
+
+  async getDriverProfilePending(driverId: string) {
+    const pending = await this.prisma.driverProfilePending.findUnique({
+      where: { driverId },
+      include: {
+        driver: {
+          select: {
+            id: true,
+            fullName: true,
+            phoneNumber: true,
+            driverLicenseNumber: true,
+            photo: true,
+          },
+        },
+      },
+    });
+    if (!pending) return null;
+
+    return {
+      driverId: pending.driverId,
+      current: pending.driver,
+      requested: {
+        fullName: pending.fullName,
+        phoneNumber: pending.phoneNumber,
+        driverLicenseNumber: pending.driverLicenseNumber,
+        photo: pending.photo,
+      },
+      createdAt: pending.createdAt,
+    };
+  }
+
+  async getVehicleProfilePending(driverId: string) {
+    const pending = await this.prisma.vehicleInfoPending.findUnique({
+      where: { driverId },
+      include: {
+        driver: {
+          select: { vehicleInfo: true },
+        },
+      },
+    });
+    if (!pending) return null;
+
+    return {
+      driverId: pending.driverId,
+      current: pending.driver.vehicleInfo,
+      requested: pending,
+      createdAt: pending.createdAt,
+    };
+  }
+
+  // ------------------ APPROVE / REJECT ------------------
+
+  async approveDriverProfile(driverId: string) {
+    const pending = await this.prisma.driverProfilePending.findUnique({ where: { driverId } });
+    if (!pending) throw new NotFoundException('No pending driver profile found.');
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.driverInfo.update({
+        where: { id: driverId },
+        data: {
+          fullName: pending.fullName ?? undefined,
+          phoneNumber: pending.phoneNumber ?? undefined,
+          driverLicenseNumber: pending.driverLicenseNumber ?? undefined,
+          photo: pending.photo ?? undefined,
+          rejectionReason: null, // clear previous rejection
+          approvedAt: new Date(),
+        },
+      });
+      await tx.driverProfilePending.delete({ where: { driverId } });
+    });
+
+    return { ok: true, message: 'Driver profile update approved successfully.' };
+  }
+
+  async rejectDriverProfile(driverId: string, rejectionReason: string) {
+    const pending = await this.prisma.driverProfilePending.findUnique({ where: { driverId } });
+    if (!pending) throw new NotFoundException('No pending driver profile found.');
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.driverInfo.update({
+        where: { id: driverId },
+        data: { rejectionReason },
+      });
+      await tx.driverProfilePending.delete({ where: { driverId } });
+    });
+
+    return { ok: true, message: 'Driver profile update rejected.', rejectionReason };
+  }
+
+  async approveVehicleProfile(driverId: string) {
+    const pending = await this.prisma.vehicleInfoPending.findUnique({ where: { driverId } });
+    if (!pending) throw new NotFoundException('No pending vehicle update found.');
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.vehicleInfo.upsert({
+        where: { driverId },
+        update: {
+          model: pending.model ?? undefined,
+          color: pending.color ?? undefined,
+          plateNumber: pending.plateNumber ?? undefined,
+          boardNumber: pending.boardNumber ?? undefined,
+          seatCount: pending.seatCount ?? undefined,
+          productionYear: pending.productionYear ?? undefined,
+          vehiclePhoto: pending.vehiclePhoto ?? undefined,
+          rejectionReason: null,
+        },
+        create: {
+          driverId,
+          model: pending.model!,
+          color: pending.color!,
+          plateNumber: pending.plateNumber!,
+          boardNumber: pending.boardNumber!,
+          seatCount: pending.seatCount!,
+          productionYear: pending.productionYear!,
+          vehiclePhoto: pending.vehiclePhoto!,
+        },
+      });
+      await tx.vehicleInfoPending.delete({ where: { driverId } });
+    });
+
+    return { ok: true, message: 'Vehicle info update approved successfully.' };
+  }
+
+  async rejectVehicleProfile(driverId: string, rejectionReason: string) {
+    const pending = await this.prisma.vehicleInfoPending.findUnique({ where: { driverId } });
+    if (!pending) throw new NotFoundException('No pending vehicle update found.');
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.vehicleInfo.updateMany({
+        where: { driverId },
+        data: { rejectionReason },
+      });
+      await tx.vehicleInfoPending.delete({ where: { driverId } });
+    });
+
+    return { ok: true, message: 'Vehicle update rejected.', rejectionReason };
+  }
+
+
+
+
+  
+  async getDrivers(params: {
+    status?: string;
+    productionYear?: number;
+    seatCount?: number;
+    page?: number;
+    limit?: number;
+  }) {
+    const { status, productionYear, seatCount, page = 1, limit = 10 } = params;
+
+    const validStatuses = ['initialized', 'agreed', 'completed', 'rejected'];
+    if (status && !validStatuses.includes(status)) {
+      throw new BadRequestException(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
+    }
+
+    const offset = (page - 1) * limit;
+
+    // 🧱 Build where clause
+    const where: any = {};
+    if (status) where.status = status;
+    if (productionYear || seatCount) {
+      where.vehicleInfo = {};
+      if (productionYear) where.vehicleInfo.productionYear = productionYear;
+      if (seatCount) where.vehicleInfo.seatCount = seatCount;
+    }
+
+    // 🧮 Fetch drivers with vehicle info
+    const [drivers, total] = await Promise.all([
+      this.prisma.driverInfo.findMany({
+        where,
+        include: { vehicleInfo: true },
+        skip: offset,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.driverInfo.count({ where }),
+    ]);
+
+    return {
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+      drivers: drivers.map((d) => ({
+        id: d.id,
+        fullName: d.fullName,
+        phoneNumber: d.phoneNumber,
+        status: d.status,
+        balance: d.balance,
+        vehicle: d.vehicleInfo
+          ? {
+              model: d.vehicleInfo.model,
+              productionYear: d.vehicleInfo.productionYear,
+              seatCount: d.vehicleInfo.seatCount,
+              plateNumber: d.vehicleInfo.plateNumber,
+              color: d.vehicleInfo.color,
+            }
+          : null,
+      })),
+    };
+  }
+  
+
+  async sendHiToTripService() {
+    console.log('Sending "hi" to Trip Service...');
+    await firstValueFrom(this.tripClient.emit('say.hi', { message: 'hi' }));
+    return { ok: true, message: 'Sent "hi" to Trip Service' };
+  }
 
 
 

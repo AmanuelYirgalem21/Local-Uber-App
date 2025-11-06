@@ -66,7 +66,6 @@ export class AuthService {
       update: {
         token: refreshTokenHash,
         expiresAt,
-        revoked: false,
       },
       create: {
         driverId,
@@ -90,7 +89,7 @@ export class AuthService {
 
 
 
-async sendUserRequestedCode(phoneNumber: string, ttlMinutes = 3) {
+async sendOTPCode(phoneNumber: string, ttlMinutes = 3) {
   const existing = await this.prisma.verificationCodes.findUnique({
     where: { phoneNumber },
   });
@@ -171,7 +170,7 @@ async generateAdminRequestedCode(phoneNumber: string){}
 
 
 
-async verifyCode(phoneNumber: string, code: string, deviceId: string) {
+async verifyOTPCode(phoneNumber: string, code: string, deviceId: string) {
   const record = await this.prisma.verificationCodes.findUnique({
     where: { phoneNumber },
   });
@@ -278,26 +277,30 @@ async refreshAccessToken(driverId: string, deviceId: string, refreshToken: strin
 
 
 
-async activationStatus(driverId: string, status: string, rejectionReason?: string | null){
-  
+async activationStatus(driverId: string, status: string, rejectionReason?: string | null) {
   if (status === 'rejected') {
     return {
       id: driverId,
       status,
       rejectionReason: rejectionReason || null,
     };
+  } else if (status === 'completed') {
+    return {
+      id: driverId,
+      status: 'completed',
+      message: 'Please wait until the admin reviews your request.',
+    };
   } else {
+    const activeActivation = await this.prisma.activationCodes.findFirst({
+      where: { driverId, status: 'active' },
+});
     return {
       id: driverId,
       status,
+      channel: activeActivation?.channel,
     };
-
-  }  
-
+  }
 }
-
-
-
 
 
 
@@ -320,6 +323,13 @@ async generateActivationCode(driverId: string) {
     throw new Error('Driver not found');
   }
   
+  const updatedDriver = await this.prisma.driverInfo.update({
+  where: { id: driverId },
+  data: { 
+    status: 'approved',
+    approvedAt: new Date(), 
+  },
+});
   const { phoneNumber } = driver;
   
   console.log(phoneNumber); 
@@ -385,6 +395,11 @@ if (existingActiveOrUsed?.status === 'active') {
       await this.prisma.activationCodes.delete({
         where: { id: activationRecordId },
       });
+
+      await this.prisma.driverInfo.update({
+        where: { id: driverId },
+        data: { status: 'completed' },
+  });
       
       return { ok: false, message: 'Error sending verification code. Please try again.' };
     }
@@ -443,21 +458,29 @@ async activate (driverInfo:any, code:string){
       },
     },
   });
+
+  if (!driverDevice) {
+  throw new Error('Driver device not found');
+}
   
   const payload = {
     driverId: driverInfo.id,
-    deviceId: driverDevice?.deviceId,
-    fullname: driverInfo.fullname,
+    deviceId: driverDevice.deviceId,
+    fullName: driverInfo.fullName,
     phoneNumber: driverInfo.phoneNumber,
     photo: driverInfo.photo,
     status: driver.status,
-    state: driverDevice?.state || 'offline',
+    state: driverDevice?.state,
   };
   
-  this.tripClient.emit('driver-activated', payload);
+  this.tripClient.emit('driver.activated', payload);
   
   return driver;  
 }
+
+
+
+
 
 
 
@@ -494,6 +517,15 @@ async adminLogin(email: string, password: string, deviceId: string) {
   }
   
   
+
+
+
+
+
+
+
+
+
   async adminForgotPassword(email: string) {
     const admin = await this.prisma.adminProfile.findUnique({ where: { email } });
     if (!admin) throw new NotFoundException('Admin not found.');
@@ -526,6 +558,8 @@ async adminLogin(email: string, password: string, deviceId: string) {
   
   
   
+
+
   
   
   
@@ -557,5 +591,13 @@ async adminLogin(email: string, password: string, deviceId: string) {
 
     return { ok: true, message: 'Password reset successful.' };
   }
+
+
+
+
+
+
+
+
 
 }

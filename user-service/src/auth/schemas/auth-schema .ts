@@ -1,8 +1,5 @@
 import { z } from 'zod';
 
-export const sourceQuerySchema = z.enum(['driver', 'admin'] as const, {
-  error: "Invalid source. Must be either 'system' or 'admin'",
-});
 
 export const phoneNumberSchema = z.object({
   phoneNumber: z
@@ -30,4 +27,11 @@ export const refreshTokenSchema = z.object({
   refreshToken: z
     .string()
     .min(1, 'Refresh token is required'),
+});
+
+
+export const activateCodeSchema = z.object({
+  code: z
+    .string()
+    .regex(/^\d{8}$/, 'Code must be exactly 8 digits'),
 });

@@ -1,12 +1,12 @@
-import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query, Post } from '@nestjs/common';
+import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query, Post, Param, NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
-import { agreementSchema, updateProfileSchema } from './schemas/driver-profile-schema';
+import { agreementSchema, updateProfileSchema, toggleStateSchema } from './schemas/driver-profile-schema';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
 import { z } from 'zod';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { StatusGuard } from 'src/common/guards/status.guard';
 import { Status } from 'src/common/decorators/status.decorator';
-import { MessagePattern } from '@nestjs/microservices';
+import { MessagePattern, EventPattern, Payload } from '@nestjs/microservices';
 
 
 @Controller('users')
@@ -67,27 +67,45 @@ export class UsersController {
 
 
 
-  @Get('passenger-info')
+  @Post('passenger-info')
   @UseGuards(JwtAuthGuard)
   async getPassengerInfo
-  (@Request() request,
-  @Body() body,
+    (@Request() request,
+    @Body() body,
 ) {
     return this.usersService.getPassengerInfo(body.phoneNumber);
   }
 
 
   
+
+
   @Patch('state')
   @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('active') 
+  @Status('active')
   async toggleState(
-    @Request() request: any, 
-    @Query('state') state: 'online' | 'offline',
+    @Request() request: any,
+    @Body(new ZodValidationPipe(toggleStateSchema)) 
+    body: z.infer<typeof toggleStateSchema>,
   ) {
-    return this.usersService.toggleDriverState(request.user, state );
+    const { state, currentLocation } = body;
+    return this.usersService.toggleDriverState(request.user, state, currentLocation);
   }
-  
+
+
+
+
+  @EventPattern('passenger.ensureExists')
+  async handleEnsurePassenger(@Payload() payload: { phoneNumber: string }) {
+    await this.usersService.ensurePassengerExists(payload.phoneNumber);
+  }
+
+
+
+
+
+
+
   
   @MessagePattern('get-driver-info')
   async handleGetDriverInfo(payload: any) {
@@ -113,6 +131,12 @@ export class UsersController {
   }
 
 
+
+
+
+
+
+
   @Patch('request-profile-update')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('active')
@@ -122,17 +146,6 @@ export class UsersController {
   
   
 
-
-
-//   @Get('online-drivers')
-//   async getOnlineDrivers(
-//     @Query('name') name?: string,
-//     @Query('phoneNumber') phoneNumber?: string,
-//     @Query('page') page?: number,
-//     @Query('limit') limit?: number,
-//   ) {
-//     return this.usersService.getOnlineDrivers({ name, phoneNumber, page, limit });
-// }
 
 
 
@@ -198,6 +211,84 @@ async exportDrivers(
 }
 
 
+////////////
+  @Get('drivers/admin/:driverId')
+  async getDriverDetails(@Param('driverId') driverId: string) {
+    return this.usersService.getDriverDetails(driverId);
+  }
+
+
+
+
+    @Get('profile-pending/:driverId')
+  async getDriverProfilePending(@Param('driverId') driverId: string) {
+    const result = await this.usersService.getDriverProfilePending(driverId);
+    if (!result) throw new NotFoundException('No pending driver profile update found.');
+    return result;
+  }
+
+
+
+
+    @Get('vehicle-pending/:driverId')
+  async getVehicleProfilePending(@Param('driverId') driverId: string) {
+    const result = await this.usersService.getVehicleProfilePending(driverId);
+    if (!result) throw new NotFoundException('No pending vehicle update found.');
+    return result;
+  }
+
+
+
+  @Patch('profile/:driverId/approve')
+  async approveDriverProfile(@Param('driverId') driverId: string) {
+    return this.usersService.approveDriverProfile(driverId);
+  }
+
+  @Patch('profile/:driverId/reject')
+  async rejectDriverProfile(
+    @Param('driverId') driverId: string,
+    @Body('rejectionReason') rejectionReason: string,
+  ) {
+    return this.usersService.rejectDriverProfile(driverId, rejectionReason);
+  }
+
+  @Patch('vehicle/:driverId/approve')
+  async approveVehicleProfile(@Param('driverId') driverId: string) {
+    return this.usersService.approveVehicleProfile(driverId);
+  }
+
+  @Patch('vehicle/:driverId/reject')
+  async rejectVehicleProfile(
+    @Param('driverId') driverId: string,
+    @Body('rejectionReason') rejectionReason: string,
+  ) {
+    return this.usersService.rejectVehicleProfile(driverId, rejectionReason);
+  }
+
+
+
+    @Get()
+  async getDrivers(
+    @Query('status') status?: string,
+    @Query('productionYear') productionYear?: string,
+    @Query('seatCount') seatCount?: string,
+    @Query('page') page = '1',
+    @Query('limit') limit = '10',
+  ) {
+    return this.usersService.getDrivers({
+      status,
+      productionYear: productionYear ? Number(productionYear) : undefined,
+      seatCount: seatCount ? Number(seatCount) : undefined,
+      page: Number(page),
+      limit: Number(limit),
+    });
+  }
+
+
+  @Get('send-hi')
+  async sendHi() {
+    return this.usersService.sendHiToTripService();
+  }
 
 
 }

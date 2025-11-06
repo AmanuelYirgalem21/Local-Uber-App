@@ -27,7 +27,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Driver not found');
     }
 
-    console.log(driver);
     return {
       ...driver,
       deviceId: payload.deviceId,

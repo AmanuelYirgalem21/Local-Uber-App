@@ -1,5 +1,5 @@
 ### Send manual code via your NestJS server
-POST http://localhost:3000/auth/send-code?source=driver
+POST http://localhost:3000/auth/send-otp
 Content-Type: application/json
 
 {
@@ -7,55 +7,94 @@ Content-Type: application/json
 }
 
 
+
+
+
+
+
+
 ### Verify user code
-POST http://localhost:3000/auth/verify-code
+POST http://localhost:3000/auth/verify-otp
 Content-Type: application/json
 
 {
   "phoneNumber": "+251919546470",
-  "code": "7178",
-  "deviceId":"sjcdscbdsjbcj"
+  "code": "7067",
+  "deviceId":"123456789"
 }
 
+
+
+
+
+
+
+
+
+
+
 ### Refresh Token
-POST http://localhost:3000/auth/refresh
+POST http://localhost:3000/auth/refresh-token
 Content-Type: application/json
 
 {
-  "driverId":"dde3bd23-3901-446b-acaa-5380de4def8d",
-  "deviceId":"sjcdscbdsjbcj",
-  "refreshToken":"13bdb5bb-41d3-4cdd-9bc2-6e6ebb507ed9"
+  "driverId":"6f04939d-f391-4f59-82cd-b98d3c84b202",
+  "deviceId":"123456789",
+  "refreshToken":"e0b7e74c-ea46-4ca1-b305-aafd8d7b18a3"
 }
+
+
+
+
+
+
+
 
 
 
 ### Agree
 PATCH http://localhost:3000/users/agreement
 Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkNDg1YjNmLWZmMGYtNDkyMi05NThlLWM5YzkzZTFkMzllYyIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMjAxOSwiZXhwIjoxNzYxODMyNjE5fQ.fM9ORZwJ_r0_x8FMqqyc_rmEB82oi2nuJNy1EW_orq8
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjZmMDQ5MzlkLWYzOTEtNGY1OS04MmNkLWI5OGQzYzg0YjIwMiIsImRldmljZUlkIjoiMTIzNDU2Nzg5IiwiaWF0IjoxNzYyMzY3NzQ3LCJleHAiOjE3NjI0MDM3NDd9.21ki3E_tAjcm8xBfA2NvtsrwLkakUXt5wb9zWVv_AZ8
 
 {
-  "id" : "78b7b09a-5a94-4c90-9e4a-bbb9eb187dd8",
   "agreed" : true,
   "marketingEmail" : true
 }
 
 
+
+
+
+
+
+
+
+
+
 ### Cancel
 DELETE  http://localhost:3000/users/cancel
 Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6Ijc4YjdiMDlhLTVhOTQtNGM5MC05ZTRhLWJiYjllYjE4N2RkOCIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMTQ4MiwiZXhwIjoxNzYxODMyMDgyfQ.YHuzClQ_7hViHajTAD1QrSM8MSpicUL0QORYEKrjTxo
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjZmMDQ5MzlkLWYzOTEtNGY1OS04MmNkLWI5OGQzYzg0YjIwMiIsImRldmljZUlkIjoiMTIzNDU2Nzg5IiwiaWF0IjoxNzYyMzY3NzQ3LCJleHAiOjE3NjI0MDM3NDd9.21ki3E_tAjcm8xBfA2NvtsrwLkakUXt5wb9zWVv_AZ8
+
+
+
+
+
+
+
 
 
 
 ### Update-Profile
 PATCH http://localhost:3000/users/profile
 Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkNDg1YjNmLWZmMGYtNDkyMi05NThlLWM5YzkzZTFkMzllYyIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMjAxOSwiZXhwIjoxNzYxODMyNjE5fQ.fM9ORZwJ_r0_x8FMqqyc_rmEB82oi2nuJNy1EW_orq8
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjZmMDQ5MzlkLWYzOTEtNGY1OS04MmNkLWI5OGQzYzg0YjIwMiIsImRldmljZUlkIjoiMTIzNDU2Nzg5IiwiaWF0IjoxNzYyMzY3NzQ3LCJleHAiOjE3NjI0MDM3NDd9.21ki3E_tAjcm8xBfA2NvtsrwLkakUXt5wb9zWVv_AZ8
 
 {
-  "fullName": "John Doe",
+  "fullName": "Amanuel Yirgalem",
   "driverLicenseNumber": "DL12345678",
+  "photo":"https://manchetser.com/vehicle.jpg",
   "vehiclePhoto": "https://example.com/vehicle.jpg",
   "model": "Toyota Corolla",
   "productionYear": 2020,
@@ -66,10 +105,17 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkN
 }
 
 
+
+
+
+
+
+
+
 ### Get-Passenger
-GET http://localhost:3000/users/passenger-info
+POST  http://localhost:3000/users/passenger-info
 Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkNDg1YjNmLWZmMGYtNDkyMi05NThlLWM5YzkzZTFkMzllYyIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMjAxOSwiZXhwIjoxNzYxODMyNjE5fQ.fM9ORZwJ_r0_x8FMqqyc_rmEB82oi2nuJNy1EW_orq8
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjZmMDQ5MzlkLWYzOTEtNGY1OS04MmNkLWI5OGQzYzg0YjIwMiIsImRldmljZUlkIjoiMTIzNDU2Nzg5IiwiaWF0IjoxNzYyMzY3NzQ3LCJleHAiOjE3NjI0MDM3NDd9.21ki3E_tAjcm8xBfA2NvtsrwLkakUXt5wb9zWVv_AZ8
 
 {
   "phoneNumber": "+251919546470"
@@ -77,29 +123,55 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkN
 
 
 
+
+
+
+
+
+
 ### Activation-Status
 GET http://localhost:3000/auth/activation-status
 Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkNDg1YjNmLWZmMGYtNDkyMi05NThlLWM5YzkzZTFkMzllYyIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMjAxOSwiZXhwIjoxNzYxODMyNjE5fQ.fM9ORZwJ_r0_x8FMqqyc_rmEB82oi2nuJNy1EW_orq8
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjZmMDQ5MzlkLWYzOTEtNGY1OS04MmNkLWI5OGQzYzg0YjIwMiIsImRldmljZUlkIjoiMTIzNDU2Nzg5IiwiaWF0IjoxNzYyMzY3NzQ3LCJleHAiOjE3NjI0MDM3NDd9.21ki3E_tAjcm8xBfA2NvtsrwLkakUXt5wb9zWVv_AZ8
+
+
+
+
+
+
+
 
 
 ### Generate Activation Code - Admin
-POST http://localhost:3000/auth/activation-status/
+PATCH http://localhost:3000/auth/send-activation/6f04939d-f391-4f59-82cd-b98d3c84b202
 Content-Type: application/json
+
+
+
+
+
+
+
+
+
 
 
 ### Activate Account
 PATCH http://localhost:3000/auth/activate
 Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjRkNDg1YjNmLWZmMGYtNDkyMi05NThlLWM5YzkzZTFkMzllYyIsImRldmljZUlkIjoic2pjZHNjYmRzamJjaiIsImlhdCI6MTc2MTgzMjAxOSwiZXhwIjoxNzYxODMyNjE5fQ.fM9ORZwJ_r0_x8FMqqyc_rmEB82oi2nuJNy1EW_orq8
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkcml2ZXJJZCI6IjZmMDQ5MzlkLWYzOTEtNGY1OS04MmNkLWI5OGQzYzg0YjIwMiIsImRldmljZUlkIjoiMTIzNDU2Nzg5IiwiaWF0IjoxNzYyMzY3NzQ3LCJleHAiOjE3NjI0MDM3NDd9.21ki3E_tAjcm8xBfA2NvtsrwLkakUXt5wb9zWVv_AZ8
 
 {
-  "code" : 
+  "code" : "81807383"
 }
 
 
-### Send message to TripService via RabbitMQ
-GET http://localhost:3000/auth/emit-hi
+
+
+
+
+
+
 
 
 
@@ -115,6 +187,9 @@ Content-Type: application/json
 
 
 
+
+
+
 ### Admin Forgot Password
 POST http://localhost:3000/auth/admin/forgot-password
 Content-Type: application/json
@@ -122,6 +197,14 @@ Content-Type: application/json
 {
   "email": "emmanuelyirgalem27@gmail.com"
 }
+
+
+
+
+
+
+
+
 
 
 ### Admin Reset Password
@@ -134,3 +217,10 @@ Content-Type: application/json
   "confirmPassword": "54321"
 }
 
+
+
+
+
+### Micro-service Trial
+GET http://localhost:3000/users/send-hi
+Content-Type: application/json

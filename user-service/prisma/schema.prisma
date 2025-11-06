@@ -90,7 +90,6 @@ model DriverInfo {
   updatedAt            DateTime      @updatedAt
   rejectionReason      String?     
   balance              Decimal       @default(0)
-  lastLocation         Json?    
   approvedAt           DateTime?
 
 
@@ -116,11 +115,18 @@ model DriverDevice {
   driverId    String
   deviceId    String
   state       DeviceState   @default(offline)
+  currentLocation      Json?     
+
 
   driver      DriverInfo    @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
   @@unique([driverId, deviceId])
 }
+
+
+
+
+
 
 
 model VehicleInfo {
@@ -143,6 +149,10 @@ model VehicleInfo {
 
 
 
+
+
+
+
 model RefreshToken {
   id         String       @id @default(uuid())
   driverId   String
@@ -156,6 +166,13 @@ model RefreshToken {
 
   @@unique([driverId, deviceId])
 }
+
+
+
+
+
+
+
 
 
 model ActivationCodes {
