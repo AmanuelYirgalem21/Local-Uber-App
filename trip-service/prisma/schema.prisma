@@ -18,7 +18,7 @@ enum TripStatus {
 
 
 // Define the enum for fare types
-enum FareType {
+enum RateType {
   regular
   night
   holiday
@@ -63,9 +63,9 @@ model Trips {
 
 
 // Fares table
-model Fares {
+model Rates {
   id           String    @id @default(uuid())
-  type         FareType
+  type         RateType   @unique
   startTime    DateTime  @db.Time
   endTime      DateTime  @db.Time
   minimumFare  Decimal   @db.Decimal(10, 2)

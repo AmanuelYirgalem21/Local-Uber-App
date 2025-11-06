@@ -6,6 +6,7 @@ import { BadRequestException } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '@nestjs/config';
 import { AwsCsvService } from 'src/common/utilities/aws-csv.service';
+import { AwsUploadService } from 'src/common/utilities/aws-upload.service';
 import { ClientProxy } from '@nestjs/microservices';
 
 
@@ -18,6 +19,7 @@ export class UsersService {
         @Inject('TRIP_SERVICE') private tripClient: ClientProxy,
         private readonly prisma: PrismaService,
         private readonly awsCsvService: AwsCsvService,
+        private readonly awsUpload: AwsUploadService,
         private readonly configService: ConfigService) {
 
         const lat = this.configService.get<string>('COMPANY_LAT');
@@ -91,54 +93,67 @@ async cancelRegistration(driverId: string) {
 
 
 
+ async updateProfile(
+    driverId: string,
+    data: z.infer<typeof updateProfileSchema>,
+    files?: { photo?: Express.Multer.File[]; vehiclePhoto?: Express.Multer.File[] },
+  ) {
+    let photoUrl = data.photo || '';
+    let vehiclePhotoUrl = data.vehiclePhoto || '';
 
-async updateProfile(driverId: string, data: z.infer<typeof updateProfileSchema>) {
-    
+    if (files?.photo?.[0]) {
+      photoUrl = await this.awsUpload.uploadFile(files.photo[0].path, 'driver-photos');
+    }
+    if (files?.vehiclePhoto?.[0]) {
+      vehiclePhotoUrl = await this.awsUpload.uploadFile(
+        files.vehiclePhoto[0].path,
+        'vehicle-photos',
+      );
+    }
+
     const vehicle = await this.prisma.vehicleInfo.upsert({
-        where: { driverId },
-        update: {
-            vehiclePhoto: data.vehiclePhoto,
-            model: data.model,
-            productionYear: data.productionYear,
-            seatCount: data.seatCount,
-            color: data.color,
-            plateNumber: data.plateNumber,
-            boardNumber: data.boardNumber,
-        },
-        
-        create: {
-            driverId,
-            vehiclePhoto: data.vehiclePhoto,
-            model: data.model,
-            productionYear: data.productionYear,
-            seatCount: data.seatCount,
-            color: data.color,
-            plateNumber: data.plateNumber,
-            boardNumber: data.boardNumber,
-        },
+      where: { driverId },
+      update: {
+        vehiclePhoto: vehiclePhotoUrl,
+        model: data.model,
+        productionYear: data.productionYear,
+        seatCount: data.seatCount,
+        color: data.color,
+        plateNumber: data.plateNumber,
+        boardNumber: data.boardNumber,
+      },
+      create: {
+        driverId,
+        vehiclePhoto: vehiclePhotoUrl,
+        model: data.model,
+        productionYear: data.productionYear,
+        seatCount: data.seatCount,
+        color: data.color,
+        plateNumber: data.plateNumber,
+        boardNumber: data.boardNumber,
+      },
     });
-    
+
     const updatedDriver = await this.prisma.driverInfo.update({
-        where: { id: driverId },
-        data: {
-            fullName: data.fullName,
-            driverLicenseNumber: data.driverLicenseNumber,
-            photo: data.photo,
-            status: "completed",
-        },
+      where: { id: driverId },
+      data: {
+        fullName: data.fullName,
+        driverLicenseNumber: data.driverLicenseNumber,
+        photo: photoUrl,
+        status: 'completed',
+      },
     });
+
     return {
-        driver: {
-            driverId: updatedDriver.id,
-            fullName: updatedDriver.fullName,
-            driverLicenseNumber: updatedDriver.driverLicenseNumber,
-            status: updatedDriver.status,
-        },
-        vehicle,
+      driver: {
+        driverId: updatedDriver.id,
+        fullName: updatedDriver.fullName,
+        driverLicenseNumber: updatedDriver.driverLicenseNumber,
+        status: updatedDriver.status,
+      },
+      vehicle,
     };
-
-}
-
+  }
 
 
 
@@ -380,133 +395,90 @@ async submitFeedback(driverId: string, feedback: string) {
 
 
 
+async requestProfileUpdate(
+  driver: any,
+  body: any,
+  files?: { photo?: Express.Multer.File[]; vehiclePhoto?: Express.Multer.File[] },
+) {
+  const { id: driverId } = driver;
+  const {
+    fullName,
+    phoneNumber,
+    driverLicenseNumber,
+    model,
+    productionYear,
+    seatCount,
+    color,
+    plateNumber,
+    boardNumber,
+    emergencyPhoneNumber,
+  } = body;
 
+  // Upload files to S3 if provided
+  let photoUrl: string | undefined = body.photo;
+  let vehiclePhotoUrl: string | undefined = body.vehiclePhoto;
 
+  if (files?.photo?.[0]) {
+    photoUrl = await this.awsUpload.uploadFile(files.photo[0].path, 'driver-photos');
+  }
+  if (files?.vehiclePhoto?.[0]) {
+    vehiclePhotoUrl = await this.awsUpload.uploadFile(files.vehiclePhoto[0].path, 'vehicle-photos');
+  }
 
+  // 1️⃣ Update emergency phone directly
+  if (emergencyPhoneNumber) {
+    await this.prisma.driverInfo.update({
+      where: { id: driverId },
+      data: { emergencyPhoneNumber },
+    });
+  }
 
- async requestProfileUpdate(driver: any, body: any) {
-    const { id: driverId } = driver;
-    const {
+  // 2️⃣ Upsert pending profile
+  await this.prisma.driverProfilePending.upsert({
+    where: { driverId },
+    update: {
       fullName,
       phoneNumber,
       driverLicenseNumber,
-      photo,
-      vehiclePhoto,
+      photo: photoUrl ?? '', // ensure string
+    },
+    create: {
+      driverId,
+      fullName,
+      phoneNumber,
+      driverLicenseNumber,
+      photo: photoUrl ?? '',
+    },
+  });
+
+  // 3️⃣ Upsert pending vehicle info
+  await this.prisma.vehicleInfoPending.upsert({
+    where: { driverId },
+    update: {
+      vehiclePhoto: vehiclePhotoUrl ?? '',
       model,
       productionYear,
       seatCount,
       color,
       plateNumber,
       boardNumber,
-      emergencyPhoneNumber,
-    } = body;
+    },
+    create: {
+      driverId,
+      vehiclePhoto: vehiclePhotoUrl ?? '',
+      model,
+      productionYear,
+      seatCount,
+      color,
+      plateNumber,
+      boardNumber,
+    },
+  });
 
-    // 1️⃣ Update emergency phone directly
-    if (emergencyPhoneNumber) {
-      await this.prisma.driverInfo.update({
-        where: { id: driverId },
-        data: { emergencyPhoneNumber },
-      });
-    }
-
-    await this.prisma.driverProfilePending.upsert({
-      where: { driverId },
-      update: {
-        fullName,
-        phoneNumber,
-        driverLicenseNumber,
-        photo,
-      },
-      create: {
-        driverId,
-        fullName,
-        phoneNumber,
-        driverLicenseNumber,
-        photo,
-      },
-    });
-
-    await this.prisma.vehicleInfoPending.upsert({
-      where: { driverId },
-      update: {
-        vehiclePhoto,
-        model,
-        productionYear,
-        seatCount,
-        color,
-        plateNumber,
-        boardNumber,
-      },
-      create: {
-        driverId,
-        vehiclePhoto,
-        model,
-        productionYear,
-        seatCount,
-        color,
-        plateNumber,
-        boardNumber,
-      },
-    });
-
-    return { message: 'Profile update submitted successfully and pending admin approval' };
-  }
+  return { message: 'Profile update submitted successfully and pending admin approval' };
+}
 
 
-
-
-
-//   async getOnlineDrivers(params: {
-//   name?: string;
-//   phoneNumber?: string;
-//   page?: number;
-//   limit?: number;
-// }) {
-//   const { name, phoneNumber, page = 1, limit = 10 } = params;
-//   const offset = (page - 1) * limit;
-
-//   const filters: string[] = [`dd.state = 'online'`];
-//   if (name) filters.push(`di."fullName" ILIKE '${name}%'`);
-//   if (phoneNumber) filters.push(`di."phoneNumber" ILIKE '${phoneNumber}%'`);
-
-//   const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
-
-//   const sql = `
-//     SELECT 
-//       di.id,
-//       di."fullName",
-//       di."phoneNumber",
-//       di."photo",
-//       haversine_distance(
-//           ${this.companyLat},
-//           ${this.companyLng},
-//           (di."lastLocation"->>'lat')::float,
-//           (di."lastLocation"->>'lng')::float
-//       ) AS distance
-//     FROM "DriverInfo" di
-//     INNER JOIN "DriverDevice" dd ON di.id = dd."driverId"
-//     ${whereClause}
-//     ORDER BY distance ASC
-//     LIMIT ${limit} OFFSET ${offset};
-//   `;
-
-//   const drivers = await this.prisma.$queryRawUnsafe(sql);
-
-//   // total count
-//   let countQuery = `
-//     SELECT COUNT(*) 
-//     FROM "DriverInfo" di
-//     INNER JOIN "DriverDevice" dd ON di.id = dd."driverId"
-//     WHERE dd.state = 'online'
-//   `;
-//   if (name) countQuery += ` AND di."fullName" ILIKE '${name}%'`;
-//   if (phoneNumber) countQuery += ` AND di."phoneNumber" ILIKE '${phoneNumber}%'`;
-
-//   const totalResult = await this.prisma.$queryRawUnsafe<{ count: string }[]>(countQuery);
-//   const total = parseInt(totalResult[0]?.count || '0', 10);
-
-//   return { total, drivers };
-// }
 
 
 
@@ -584,7 +556,7 @@ async getOnlineDrivers(params: {
 
 
 
-async getDriversAdmin(params: {
+async getActiveDrivers(params: {
   name?: string;
   phoneNumber?: string;
   status?: string;
@@ -667,7 +639,7 @@ async getDriversAdmin(params: {
 
 
 
-async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
+async exportActiveDriversToCsv(params: { startDate?: string; endDate?: string }) {
   const { startDate, endDate } = params;
 
   const drivers = await this.prisma.$queryRawUnsafe<any>(`
@@ -711,50 +683,65 @@ async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
 
 
 
-  async getDriverDetails(driverId: string) {
-    const driver = await this.prisma.driverInfo.findUnique({
-      where: { id: driverId },
-      include: {
-        vehicleInfo: true,
-        profilePending: true,
-        vehiclePending: true,
-      },
-    });
 
-    if (!driver) {
-      throw new NotFoundException('Driver not found');
-    }
 
-    return {
-      id: driver.id,
-      fullName: driver.fullName,
-      phoneNumber: driver.phoneNumber,
-      status: driver.status,
-      driverLicenseNumber: driver.driverLicenseNumber,
-      emergencyPhoneNumber: driver.emergencyPhoneNumber,
-      balance: driver.balance,
-      photo: driver.photo,
-      createdAt: driver.createdAt,
-      approvedAt: driver.approvedAt,
-      rejectionReason: driver.rejectionReason,
-      vehicle: driver.vehicleInfo
-        ? {
-            model: driver.vehicleInfo.model,
-            color: driver.vehicleInfo.color,
-            plateNumber: driver.vehicleInfo.plateNumber,
-            boardNumber: driver.vehicleInfo.boardNumber,
-            seatCount: driver.vehicleInfo.seatCount,
-            productionYear: driver.vehicleInfo.productionYear,
-            vehiclePhoto: driver.vehicleInfo.vehiclePhoto,
-          }
-        : null,
-      pendingUpdates: {
-        profile: driver.profilePending ?? null,
-        vehicle: driver.vehiclePending ?? null,
-      },
-    };
+async getDriverDetails(driverId: string) {
+  const driver = await this.prisma.driverInfo.findUnique({
+    where: { id: driverId },
+    include: {
+      vehicleInfo: true,
+      profilePending: true,
+      vehiclePending: true,
+      documents: true, // include driver documents
+    },
+  });
+
+  if (!driver) {
+    throw new NotFoundException('Driver not found');
   }
 
+  return {
+    id: driver.id,
+    fullName: driver.fullName,
+    phoneNumber: driver.phoneNumber,
+    status: driver.status,
+    driverLicenseNumber: driver.driverLicenseNumber,
+    emergencyPhoneNumber: driver.emergencyPhoneNumber,
+    balance: driver.balance,
+    totalEarning: driver.totalEarning,
+    photo: driver.photo,
+    createdAt: driver.createdAt,
+    approvedAt: driver.approvedAt,
+    rejectionReason: driver.rejectionReason,
+    vehicle: driver.vehicleInfo
+      ? {
+          model: driver.vehicleInfo.model,
+          color: driver.vehicleInfo.color,
+          plateNumber: driver.vehicleInfo.plateNumber,
+          boardNumber: driver.vehicleInfo.boardNumber,
+          seatCount: driver.vehicleInfo.seatCount,
+          productionYear: driver.vehicleInfo.productionYear,
+          vehiclePhoto: driver.vehicleInfo.vehiclePhoto,
+        }
+      : null,
+    pendingUpdates: {
+      profile: driver.profilePending ?? null,
+      vehicle: driver.vehiclePending ?? null,
+    },
+    documents: driver.documents
+      ? {
+          vehicleTitle: driver.documents.vehicleTitle,
+          driverLicense: driver.documents.driverLicense,
+          governmentID: driver.documents.governmentID,
+          taxClearanceCertificate: driver.documents.taxClearanceCertificate,
+          thirdPartyInsurance: driver.documents.thirdPartyInsurance,
+          powerOfAttorney: driver.documents.powerOfAttorney,
+          createdAt: driver.documents.createdAt,
+          updatedAt: driver.documents.updatedAt,
+        }
+      : null,
+  };
+}
 
 
 
@@ -790,7 +777,10 @@ async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
     };
   }
 
-  async getVehicleProfilePending(driverId: string) {
+
+
+
+async getVehicleProfilePending(driverId: string) {
     const pending = await this.prisma.vehicleInfoPending.findUnique({
       where: { driverId },
       include: {
@@ -808,6 +798,11 @@ async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
       createdAt: pending.createdAt,
     };
   }
+
+
+
+
+
 
   // ------------------ APPROVE / REJECT ------------------
 
@@ -833,6 +828,13 @@ async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
     return { ok: true, message: 'Driver profile update approved successfully.' };
   }
 
+
+
+
+
+
+
+
   async rejectDriverProfile(driverId: string, rejectionReason: string) {
     const pending = await this.prisma.driverProfilePending.findUnique({ where: { driverId } });
     if (!pending) throw new NotFoundException('No pending driver profile found.');
@@ -847,6 +849,12 @@ async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
 
     return { ok: true, message: 'Driver profile update rejected.', rejectionReason };
   }
+
+
+
+
+
+
 
   async approveVehicleProfile(driverId: string) {
     const pending = await this.prisma.vehicleInfoPending.findUnique({ where: { driverId } });
@@ -882,6 +890,11 @@ async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
     return { ok: true, message: 'Vehicle info update approved successfully.' };
   }
 
+
+
+
+
+
   async rejectVehicleProfile(driverId: string, rejectionReason: string) {
     const pending = await this.prisma.vehicleInfoPending.findUnique({ where: { driverId } });
     if (!pending) throw new NotFoundException('No pending vehicle update found.');
@@ -901,7 +914,265 @@ async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
 
 
   
-  async getDrivers(params: {
+
+
+
+
+
+   async uploadDriverDocuments(
+    driverId: string,
+    files: {
+      vehicleTitle?: Express.Multer.File[];
+      driverLicense?: Express.Multer.File[];
+      governmentID?: Express.Multer.File[];
+      taxClearanceCertificate?: Express.Multer.File[];
+      thirdPartyInsurance?: Express.Multer.File[];
+      powerOfAttorney?: Express.Multer.File[];
+    },
+  ) {
+    // Check driver exists
+    const driver = await this.prisma.driverInfo.findUnique({ where: { id: driverId } });
+    if (!driver) throw new NotFoundException('Driver not found');
+
+    // Upload each file if exists
+    const uploadedFiles = {
+      vehicleTitle: files.vehicleTitle?.[0] ? await this.awsUpload.uploadFile(files.vehicleTitle[0].path, 'driver-documents') : undefined,
+      driverLicense: files.driverLicense?.[0] ? await this.awsUpload.uploadFile(files.driverLicense[0].path, 'driver-documents') : undefined,
+      governmentID: files.governmentID?.[0] ? await this.awsUpload.uploadFile(files.governmentID[0].path, 'driver-documents') : undefined,
+      taxClearanceCertificate: files.taxClearanceCertificate?.[0] ? await this.awsUpload.uploadFile(files.taxClearanceCertificate[0].path, 'driver-documents') : undefined,
+      thirdPartyInsurance: files.thirdPartyInsurance?.[0] ? await this.awsUpload.uploadFile(files.thirdPartyInsurance[0].path, 'driver-documents') : undefined,
+      powerOfAttorney: files.powerOfAttorney?.[0] ? await this.awsUpload.uploadFile(files.powerOfAttorney[0].path, 'driver-documents') : undefined,
+    };
+
+    // Upsert document record
+const driverDocuments = await this.prisma.driverDocuments.upsert({
+  where: { driverId },
+  update: {
+    ...uploadedFiles, // update can accept undefined
+  },
+  create: {
+    driverId,
+    vehicleTitle: uploadedFiles.vehicleTitle ?? '',
+    driverLicense: uploadedFiles.driverLicense ?? '',
+    governmentID: uploadedFiles.governmentID ?? '',
+    taxClearanceCertificate: uploadedFiles.taxClearanceCertificate ?? '',
+    thirdPartyInsurance: uploadedFiles.thirdPartyInsurance ?? '',
+    powerOfAttorney: uploadedFiles.powerOfAttorney ?? '',
+  },
+});
+
+
+    return {
+      message: 'Driver documents uploaded successfully.',
+      driverDocuments,
+    };
+  }
+  
+
+  // async sendHiToTripService() {
+  //   console.log('Sending "hi" to Trip Service...');
+  //   await firstValueFrom(this.tripClient.emit('say.hi', { message: 'hi' }));
+  //   return { ok: true, message: 'Sent "hi" to Trip Service' };
+  // }
+
+  async getDriverCredits(driverId: string, page = 1, limit = 10) {
+    // ✅ Verify driver exists
+    const driverExists = await this.prisma.driverInfo.findUnique({
+      where: { id: driverId },
+      select: { id: true },
+    });
+    if (!driverExists) throw new NotFoundException('Driver not found.');
+
+    const skip = (page - 1) * limit;
+
+    // ✅ Fetch paginated credits
+    const [credits, total] = await Promise.all([
+      this.prisma.credit.findMany({
+        where: { driverId },
+        orderBy: { depositedAt: 'desc' },
+        skip,
+        take: limit,
+        select: {
+          id: true,
+          amount: true,
+          recipientAccount: true,
+          attachment: true,
+          depositedAt: true,
+        },
+      }),
+      this.prisma.credit.count({ where: { driverId } }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    // ✅ Final output format
+    return {
+      pagination: {
+        total,
+        page,
+        totalPages,
+      },
+      credits,
+    };
+  }
+
+
+
+   async topUpCredit(
+    driverId: string,
+    amount: number,
+    recipientAccount: string,
+    attachment?: Express.Multer.File,
+  ) {
+    // ✅ Verify driver exists
+    const driver = await this.prisma.driverInfo.findUnique({
+      where: { id: driverId },
+    });
+    if (!driver) throw new NotFoundException('Driver not found.');
+
+    // ✅ Upload attachment if provided
+    let attachmentUrl: string | null = null;
+    if (attachment) {
+      attachmentUrl = await this.awsUpload.uploadFile(attachment.path, 'driver-credits');
+    }
+
+    // ✅ Create credit record
+    const credit = await this.prisma.credit.create({
+      data: {
+        driverId,
+        amount,
+        recipientAccount,
+        attachment: attachmentUrl || '',
+        depositedAt: new Date(),
+      },
+      select: {
+        id: true,
+        amount: true,
+        recipientAccount: true,
+        attachment: true,
+        depositedAt: true,
+      },
+    });
+
+    // ✅ Update driver balance
+    await this.prisma.driverInfo.update({
+      where: { id: driverId },
+      data: { balance: { increment: amount } },
+    });
+
+    return {
+      ok: true,
+      message: 'Credit top-up successful.',
+      credit,
+    };
+  }
+
+
+
+
+
+    async getDriverPenalties(driverId: string, page = 1, limit = 10) {
+    // ✅ Ensure driver exists
+    const driverExists = await this.prisma.driverInfo.findUnique({
+      where: { id: driverId },
+      select: { id: true },
+    });
+
+    if (!driverExists) throw new NotFoundException('Driver not found.');
+
+    const offset = (page - 1) * limit;
+
+    const [penalties, total] = await Promise.all([
+      this.prisma.penalty.findMany({
+        where: { driverId },
+        orderBy: { createdAt: 'desc' },
+        skip: offset,
+        take: limit,
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          startAt: true,
+          endAt: true,
+        },
+      }),
+      this.prisma.penalty.count({ where: { driverId } }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      penalties,
+      total,
+      pagination: {
+        total,
+        page,
+        totalPages,
+      },
+    };
+  }
+
+
+
+
+   async createPenalty(
+    driverId: string,
+    {
+      type,
+      title,
+      description,
+      startAt,
+      endAt,
+    }: {
+      type: 'suspension' | 'termination';
+      title: string;
+      description: string;
+      startAt: Date;
+      endAt?: Date;
+    },
+  ) {
+    // ✅ Ensure driver exists
+    const driver = await this.prisma.driverInfo.findUnique({ where: { id: driverId } });
+    if (!driver) throw new NotFoundException('Driver not found.');
+
+    // ✅ Validate that `endAt` is provided for suspension
+    if (type === 'suspension' && !endAt) {
+      throw new BadRequestException('Suspension must include an end date.');
+    }
+
+    const penalty = await this.prisma.penalty.create({
+      data: {
+        driverId,
+        type,
+        title,
+        description,
+        startAt,
+        endAt: endAt ?? null,
+      },
+      select: {
+        id: true,
+        driverId: true,
+        type: true,
+        title: true,
+        description: true,
+        startAt: true,
+        endAt: true,
+        createdAt: true,
+      },
+    });
+
+    return {
+      ok: true,
+      message: `Driver penalized successfully (${type}).`,
+      penalty,
+    };
+  }
+
+
+
+  
+  
+  async getPendingDrivers(params: {
     status?: string;
     productionYear?: number;
     seatCount?: number;
@@ -917,7 +1188,6 @@ async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
 
     const offset = (page - 1) * limit;
 
-    // 🧱 Build where clause
     const where: any = {};
     if (status) where.status = status;
     if (productionYear || seatCount) {
@@ -926,7 +1196,6 @@ async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
       if (seatCount) where.vehicleInfo.seatCount = seatCount;
     }
 
-    // 🧮 Fetch drivers with vehicle info
     const [drivers, total] = await Promise.all([
       this.prisma.driverInfo.findMany({
         where,
@@ -960,15 +1229,245 @@ async exportDriversToCsv(params: { startDate?: string; endDate?: string }) {
       })),
     };
   }
-  
 
-  async sendHiToTripService() {
-    console.log('Sending "hi" to Trip Service...');
-    await firstValueFrom(this.tripClient.emit('say.hi', { message: 'hi' }));
-    return { ok: true, message: 'Sent "hi" to Trip Service' };
+
+
+
+
+  async reverseDriverRejection(driverId: string) {
+  // Find driver with status 'rejected'
+  const driver = await this.prisma.driverInfo.findFirst({
+    where: { id: driverId, status: 'rejected' },
+  });
+
+  if (!driver) {
+    throw new NotFoundException('Driver not found or not in rejected status.');
   }
 
+  // Update status back to 'completed' and clear rejection reason
+  const updatedDriver = await this.prisma.driverInfo.update({
+    where: { id: driverId },
+    data: {
+      status: 'completed',
+      rejectionReason: null,
+    },
+  });
 
+  return {
+    ok: true,
+    message: 'Driver rejection has been reversed.',
+    driverId: updatedDriver.id,
+    status: updatedDriver.status,
+  };
+}
+
+
+
+
+
+
+async exportPendingDriversToCsv(params: { status?: string; startDate?: string; endDate?: string }) {
+  const { status, startDate, endDate } = params;
+
+  const validStatuses = ['initialized', 'agreed', 'completed', 'rejected'];
+  if (status && !validStatuses.includes(status)) {
+    throw new BadRequestException(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
+  }
+
+  const whereClauses: string[] = [];
+  if (status) whereClauses.push(`di.status = '${status}'`);
+  if (startDate && endDate) {
+    whereClauses.push(`di."createdAt" BETWEEN '${startDate}' AND '${endDate}'`);
+  } else if (startDate) {
+    whereClauses.push(`di."createdAt" >= '${startDate}'`);
+  } else if (endDate) {
+    whereClauses.push(`di."createdAt" <= '${endDate}'`);
+  }
+
+  const whereClause = whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : '';
+
+  const drivers = await this.prisma.$queryRawUnsafe<any>(`
+    SELECT
+      di.status,
+      di."fullName" AS name,
+      di."phoneNumber",
+      di."emergencyPhoneNumber",
+      di."driverLicenseNumber",
+      di."Balance" AS creditBalance,
+      COALESCE(SUM(t.fare), 0) AS totalEarnings,
+      di."createdAt" AS registeredAt,
+      MIN(t."pickupAt") AS approvedAt
+    FROM "DriverInfo" di
+    LEFT JOIN "Trips" t ON t."driverId" = di.id AND t.status = 'completed'
+    ${whereClause}
+    GROUP BY di.id
+    ORDER BY di."createdAt" ASC;
+  `);
+
+  if (!drivers.length) {
+    throw new NotFoundException('No driver records found.');
+  }
+
+  const headers = [
+    { id: 'status', title: 'Status' },
+    { id: 'name', title: 'Name' },
+    { id: 'phoneNumber', title: 'Phone Number' },
+    { id: 'emergencyPhoneNumber', title: 'Emergency Contact' },
+    { id: 'driverLicenseNumber', title: 'License Number' },
+    { id: 'creditBalance', title: 'Credit Balance' },
+    { id: 'totalEarnings', title: 'Total Earnings' },
+    { id: 'registeredAt', title: 'Registered At' },
+    { id: 'approvedAt', title: 'Approved At' },
+  ];
+
+  const fileUrl = await this.awsCsvService.uploadCsv(headers, drivers, 'pending-driver-reports');
+
+  return { url: fileUrl };
+}
+
+
+
+async getInactiveDrivers(params: {
+  status?: string;
+  productionYear?: number;
+  seatCount?: number;
+  page?: number;
+  limit?: number;
+}) {
+  const { status, productionYear, seatCount, page = 1, limit = 10 } = params;
+
+  const validStatuses = ['deleted', 'terminated'];
+  if (status && !validStatuses.includes(status)) {
+    throw new BadRequestException(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
+  }
+
+  const offset = (page - 1) * limit;
+
+  const where: any = {};
+  if (status) where.status = status;
+  if (productionYear || seatCount) {
+    where.vehicleInfo = {};
+    if (productionYear) where.vehicleInfo.productionYear = productionYear;
+    if (seatCount) where.vehicleInfo.seatCount = seatCount;
+  }
+
+  const [drivers, total] = await Promise.all([
+    this.prisma.driverInfo.findMany({
+      where,
+      include: { vehicleInfo: true },
+      skip: offset,
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+    }),
+    this.prisma.driverInfo.count({ where }),
+  ]);
+
+  return {
+    total,
+    page,
+    totalPages: Math.ceil(total / limit),
+    drivers: drivers.map((d) => ({
+      id: d.id,
+      fullName: d.fullName,
+      phoneNumber: d.phoneNumber,
+      status: d.status,
+      balance: d.balance,
+      vehicle: d.vehicleInfo
+        ? {
+            model: d.vehicleInfo.model,
+            productionYear: d.vehicleInfo.productionYear,
+            seatCount: d.vehicleInfo.seatCount,
+            plateNumber: d.vehicleInfo.plateNumber,
+            color: d.vehicleInfo.color,
+          }
+        : null,
+    })),
+  };
+}
+
+
+
+async exportInactiveDriversToCsv(params: { status?: 'deleted' | 'terminated'; startDate?: string; endDate?: string }) {
+  const { status, startDate, endDate } = params;
+
+  const validStatuses = ['deleted', 'terminated'];
+  if (status && !validStatuses.includes(status)) {
+    throw new BadRequestException(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
+  }
+
+  let whereClause = 'WHERE 1=1';
+  if (status) whereClause += ` AND di.status = '${status}'`;
+  if (startDate) whereClause += ` AND di."updatedAt" >= '${startDate}'`;
+  if (endDate) whereClause += ` AND di."updatedAt" <= '${endDate}'`;
+
+  const drivers = await this.prisma.$queryRawUnsafe<any>(`
+    SELECT
+      di.status,
+      di."fullName" AS name,
+      di."phoneNumber",
+      di."emergencyPhoneNumber",
+      di."driverLicenseNumber",
+      di."balance" AS creditBalance,
+      di."createdAt" AS registeredAt,
+      di."updatedAt" AS updatedAt
+    FROM "DriverInfo" di
+    ${whereClause}
+    ORDER BY di."updatedAt" ASC;
+  `);
+
+  if (!drivers.length) throw new Error('No inactive driver records found.');
+
+  const headers = [
+    { id: 'status', title: 'Status' },
+    { id: 'name', title: 'Name' },
+    { id: 'phoneNumber', title: 'Phone Number' },
+    { id: 'emergencyPhoneNumber', title: 'Emergency Contact' },
+    { id: 'driverLicenseNumber', title: 'License Number' },
+    { id: 'creditBalance', title: 'Credit Balance' },
+    { id: 'registeredAt', title: 'Registered At' },
+    { id: 'updatedAt', title: 'Updated At' },
+  ];
+
+  const fileUrl = await this.awsCsvService.uploadCsv(headers, drivers, 'inactive-driver-reports');
+
+  return { url: fileUrl };
+}
+
+
+
+
+
+
+async restoreDriver(driverId: string) {
+  // Check if the driver exists and is in inactive status
+  const driver = await this.prisma.driverInfo.findUnique({
+    where: { id: driverId },
+    select: { id: true, status: true },
+  });
+
+  if (!driver) {
+    throw new NotFoundException('Driver not found.');
+  }
+
+  if (!['deleted', 'terminated'].includes(driver.status)) {
+    throw new BadRequestException(`Driver is not inactive and cannot be restored.`);
+  }
+
+  // Update the driver status to 'active' and reset rejectionReason if any
+  await this.prisma.driverInfo.update({
+    where: { id: driverId },
+    data: {
+      status: 'active', // or 'completed' depending on your workflow
+      rejectionReason: null,
+      approvedAt: new Date(),
+    },
+  });
+
+  return {
+    ok: true,
+    message: `Driver has been restored from ${driver.status} to active.`,
+  };
+}
 
 
 }

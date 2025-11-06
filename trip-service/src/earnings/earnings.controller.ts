@@ -1,4 +1,4 @@
-import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Post, Query } from '@nestjs/common';
+import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Post, Query , Param} from '@nestjs/common';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { StatusGuard } from 'src/common/guards/status.guard';
 import { Status } from 'src/common/decorators/status.decorator';
@@ -20,4 +20,13 @@ export class EarningsController {
   ) {
     return this.earningsService.getEarnings(request.user.id, type, startDate, endDate);
   }
+
+
+  @Get('driver-earnings/:driverId')
+  async getDriverEarnings(
+  @Param('driverId') driverId: string,
+) {
+  return this.earningsService.getDriverEarnings(driverId);
+}
+
 }

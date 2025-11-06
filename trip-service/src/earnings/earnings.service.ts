@@ -230,4 +230,71 @@ export class EarningsService {
       summary,
     };
   }
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+  async getDriverEarnings(driverId: string) {
+  const now = new Date();
+
+  // 1️⃣ Compute period start dates
+  const weeklyStart = new Date();
+  weeklyStart.setDate(now.getDate() - 7);
+
+  const monthlyStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const quarterStartMonth = Math.floor(now.getMonth() / 3) * 3;
+  const quarterlyStart = new Date(now.getFullYear(), quarterStartMonth, 1);
+
+  const annuallyStart = new Date(now.getFullYear(), 0, 1);
+
+  // 2️⃣ Fetch all completed trips for this driver
+  const trips = await this.prisma.trips.findMany({
+    where: {
+      driverId,
+      status: 'done',
+    },
+    orderBy: { pickupAt: 'desc' },
+    select: {
+      id: true,
+      passengerPhoneNumber: true,
+      fare: true,
+      distance: true,
+      duration: true,
+      pickupAt: true,
+      dropoffAt: true,
+    },
+  });
+
+  // 3️⃣ Helper to sum fares within a date range
+  const sumFare = (start: Date) =>
+    trips
+      .filter((t) => t.pickupAt >= start)
+      .reduce((sum, t) => sum + Number(t.fare || 0), 0);
+
+  // 4️⃣ Compute earnings
+  const earnings = {
+    weekly: sumFare(weeklyStart),
+    monthly: sumFare(monthlyStart),
+    quarterly: sumFare(quarterlyStart),
+    annually: sumFare(annuallyStart),
+  };
+
+  // 5️⃣ Return detailed trips + summary earnings
+  return {
+    earnings,
+    totalTrips: trips.length,
+    trips,
+  };
+}
 }

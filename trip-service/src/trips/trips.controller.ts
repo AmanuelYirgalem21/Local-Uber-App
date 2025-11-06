@@ -68,10 +68,10 @@ export class TripsController {
 
 
 
-  @EventPattern('passenger.created')
-  async handleNewPassengerEvent(@Payload() payload: { id: string; phoneNumber: string; photo?: string }) {
-    await this.tripsService.createPassengerCopy(payload);
-  }
+  // @EventPattern('passenger.created')
+  // async handleNewPassengerEvent(@Payload() payload: { id: string; phoneNumber: string; photo?: string }) {
+  //   await this.tripsService.createPassengerCopy(payload);
+  // }
 
 
 
@@ -103,23 +103,6 @@ export class TripsController {
 
 
 
-  // @Patch('update')
-  // @UseGuards(JwtAuthGuard, StatusGuard)
-  // @Status('active')
-  // async updateTrip(@Request() request, @Body() body: any) {
-  //   const { tripId, fare, distance, routePoints, currentLocation  } = body;
-  //   return this.tripsService.updateTrip(
-  //     request.user,
-  //     tripId,
-  //     fare,
-  //     distance,
-  //     routePoints,
-  //     currentLocation,
-  //   );
-  // }
-
-
-
   @Patch('update')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('active')
@@ -148,22 +131,6 @@ export class TripsController {
 
 
 
-
-
-//   @Patch('end')
-//   @UseGuards(JwtAuthGuard, StatusGuard)
-//   @Status('active')
-//   async endTrip(@Request() request, @Body() body: any) {
-//     const { tripId, fare, distance, dropoffLocation, routePoints } = body;
-//     return this.tripsService.endTrip(
-//       request.user,
-//       tripId,
-//       fare,
-//       distance,
-//       dropoffLocation,
-//       routePoints,
-//   );  
-// }
 
 
 
@@ -204,7 +171,7 @@ async endTrip(@Request() request, @Body() body: any) {
 
 
   
-  @Get('active-trips')
+@Get('active-trips-admin')
 async getActiveTrips(
   @Query('name') name?: string,
   @Query('phoneNumber') phoneNumber?: string,
@@ -228,9 +195,9 @@ async getActiveTrips(
   
   
   
-  
-  async getTripHistoryAdmin(
-    @Query('name') name?: string,
+@Get('trip-history-admin')
+async getTripHistoryAdmin(
+  @Query('name') name?: string,
     @Query('phoneNumber') phoneNumber?: string,
     @Query('status') status?: string,
     @Query('fareMin') fareMin?: string,
@@ -256,10 +223,18 @@ async getActiveTrips(
 
 
 
-  @Get(':tripId/detail')
+
+
+
+
+  @Get('admin/:tripId')
   async getTripDetail(@Param('tripId') tripId: string) {
     return this.tripsService.getTripDetail(tripId);
   }
+
+
+
+
 
 
 
@@ -275,19 +250,9 @@ async getActiveTrips(
 
 
 
-  // @Get('online-drivers')
-  // async getOnlineDrivers(
-  //   @Query('name') name?: string,
-  //   @Query('phoneNumber') phoneNumber?: string,
-  //   @Query('page') page?: number,
-  //   @Query('limit') limit?: number
-  // ) {
-  //   return this.tripsService.getOnlineDrivers({ name, phoneNumber, page, limit });
-  // }
 
 
-
-  @Get('driver/:driverId')
+  @Get('driver-trips/:driverId')
   async getDriverTrips(
     @Param('driverId') driverId: string,
     @Query('page') page = '1',
@@ -296,7 +261,23 @@ async getActiveTrips(
     return this.tripsService.getDriverTrips(driverId, Number(page), Number(limit));
   }
 
-
+@Get('passenger-trips/:phoneNumber')
+async getPassengerTrips(
+  @Param('phoneNumber') phoneNumber: string,
+  @Query('status') status?: string,
+  @Query('startDate') startDate?: string,
+  @Query('endDate') endDate?: string,
+  @Query('page') page = '1',
+  @Query('limit') limit = '10',
+) {
+  return this.tripsService.getTripsByPassenger(phoneNumber, {
+    status,
+    startDate,
+    endDate,
+    page: Number(page),
+    limit: Number(limit),
+  });
+}
 
 
 

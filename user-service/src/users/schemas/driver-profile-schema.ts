@@ -9,10 +9,10 @@ export const agreementSchema = z.object({
 export const updateProfileSchema = z.object({
   fullName: z.string().min(2, 'Full name is required'),
   driverLicenseNumber: z.string().min(3, 'License number is required'),
-  photo: z.url('photo must be a valid URL'),
+  photo: z.url('photo must be a valid URL').optional(),
 
   
-  vehiclePhoto: z.url('Vehicle photo must be a valid URL'),
+  vehiclePhoto: z.url('Vehicle photo must be a valid URL').optional(),
   model: z.string().min(2, 'Model is required'),
   productionYear: z
     .number()

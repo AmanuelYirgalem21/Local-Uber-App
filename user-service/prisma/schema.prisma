@@ -59,7 +59,10 @@ enum AdminStatus {
 }
 
 
-
+enum PenaltyType {
+  suspension
+  termination
+}
 
 
 
@@ -91,6 +94,7 @@ model DriverInfo {
   rejectionReason      String?     
   balance              Decimal       @default(0)
   approvedAt           DateTime?
+  totalEarning         Decimal       @default(0)   
 
 
   refreshTokens RefreshToken[]
@@ -101,21 +105,66 @@ model DriverInfo {
 
   profilePending       DriverProfilePending?
   vehiclePending       VehicleInfoPending?
+  documents            DriverDocuments?  // relation
+  credits              Credit[]   // 🟢 renamed relation
+  penalties            Penalty[]
+
 
 }
 
 
 
+model Credit {
+  id                String     @id @default(uuid())
+  driverId          String
+  amount            Decimal    @db.Decimal(10,2)
+  recipientAccount  String     @db.VarChar(255)
+  attachment        String     @db.VarChar(255)  // stores uploaded file URL (e.g. AWS S3 link)
+  depositedAt       DateTime   @default(now())
+
+  driver            DriverInfo @relation(fields: [driverId], references: [id], onDelete: Cascade)
+}
 
 
+
+model DriverDocuments {
+  id                        String   @id @default(uuid())
+  driverId                  String   @unique
+  vehicleTitle              String   @db.VarChar(255) // URL or path
+  driverLicense             String   @db.VarChar(255)
+  governmentID              String   @db.VarChar(255)
+  taxClearanceCertificate   String   @db.VarChar(255)
+  thirdPartyInsurance       String   @db.VarChar(255)
+  powerOfAttorney           String   @db.VarChar(255)
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @default(now()) @updatedAt
+
+  driver                    DriverInfo @relation(fields: [driverId], references: [id], onDelete: Cascade)
+}
+
+
+
+model Penalty {
+  id          String       @id @default(uuid())
+  driverId    String
+  title       String        @db.Text
+  type        PenaltyType
+  description String        @db.Text
+  startAt     DateTime
+  endAt       DateTime?
+  createdAt   DateTime      @default(now())
+
+  // Relation to DriverInfo
+  driver      DriverInfo    @relation(fields: [driverId], references: [id])
+}
 
 
 model DriverDevice {
-  id          String        @id @default(uuid())
-  driverId    String
-  deviceId    String
-  state       DeviceState   @default(offline)
-  currentLocation      Json?     
+  id                    String        @id @default(uuid())
+  driverId              String
+  deviceId              String
+  state                 DeviceState   @default(offline)
+  currentLocation       Json?     
 
 
   driver      DriverInfo    @relation(fields: [driverId], references: [id], onDelete: Cascade)

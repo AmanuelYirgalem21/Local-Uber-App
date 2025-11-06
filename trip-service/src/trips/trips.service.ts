@@ -216,15 +216,17 @@ async getTripSummary(driver: any) {
 
 
 
-  async createPassengerCopy(payload: { id: string; phoneNumber: string; photo?: string }) {
-    return this.prisma.passengerCopy.create({
-      data: {
-        id: payload.id,
-        phoneNumber: payload.phoneNumber,
-        photo: payload.photo,
-      },
-    });
-  }
+  // async createPassengerCopy(payload: { id: string; phoneNumber: string; photo?: string }) {
+  //   return this.prisma.passengerCopy.create({
+  //     data: {
+  //       id: payload.id,
+  //       phoneNumber: payload.phoneNumber,
+  //       photo: payload.photo,
+  //     },
+  //   });
+  // }
+
+
 
 
 
@@ -423,155 +425,6 @@ async getTripHistory(driverId: string, page = 1, limit = 10) {
 
 
 
-//  async getActiveTrips(params: {
-//     name?: string;
-//     phoneNumber?: string;
-//     page?: number;
-//     limit?: number;
-//   }) {
-//     const { name, phoneNumber, page = 1, limit = 10 } = params;
-
-
-//     const trips = await this.prisma.trips.findMany({
-//       where: { status: 'inRoute' },
-//       select: {
-//         id: true,
-//         driverId: true,
-//         passengerPhoneNumber: true,
-//         pickupAt: true,
-//         lastLocation: true,
-//       },
-//     });
-
-//     if (!trips.length) {
-//       return { totalInRoute: 0, trips: [] };
-//     }
-
-
-//     let drivers: { driverId: string; phoneNumber: string; fullName: string }[] = [];
-
-//     if (name || phoneNumber) {
-//       const driverIdsToFilter = trips.map((t) => t.driverId);
-//       drivers = await this.prisma.driverCopy.findMany({
-//         where: {
-//           driverId: { in: driverIdsToFilter },
-//           ...(name && { fullName: { startsWith: name, mode: 'insensitive' } }),
-//           ...(phoneNumber && { phoneNumber: { startsWith: phoneNumber } }),
-//         },
-//         select: { driverId: true, phoneNumber: true, fullName: true },
-//       });
-//     } else {
-//       const driverIds = trips.map((t) => t.driverId);
-//       drivers = await this.prisma.driverCopy.findMany({
-//         where: { driverId: { in: driverIds } },
-//         select: { driverId: true, phoneNumber: true, fullName: true },
-//       });
-//     }
-
-//     if (!drivers.length) {
-//       return { totalInRoute: 0, trips: [] };
-//     }
-
-//     const driverMap = new Map(drivers.map((d) => [d.driverId, d]));
-
-
-//     const tripsWithDistance = trips
-//       .map((trip) => {
-//         const driver = driverMap.get(trip.driverId);
-//         if (!driver || !trip.lastLocation) return null;
-
-//         const { lat, lng } = trip.lastLocation as { lat: number; lng: number };
-//         if (lat == null || lng == null) return null;
-
-//         const distance = haversineDistance(this.companyLat, this.companyLng, lat, lng);
-
-//         return {
-//           id: trip.id,
-//           driverId: trip.driverId,
-//           passengerPhoneNumber: trip.passengerPhoneNumber,
-//           pickupAt: trip.pickupAt,
-//           phoneNumber: driver.phoneNumber,
-//           fullName: driver.fullName,
-//           lastLocation: { latitude: lat, longitude: lng },
-//           distance,
-//         };
-//       })
-//       .filter((trip): trip is NonNullable<typeof trip> => trip != null);
-
-
-//     tripsWithDistance.sort((a, b) => a.distance - b.distance);
-
-
-//     const startIndex = (page - 1) * limit;
-//     const paginatedTrips = tripsWithDistance.slice(startIndex, startIndex + limit);
-
-//     return {
-//       totalInRoute: tripsWithDistance.length,
-//       trips: paginatedTrips,
-//     };
-//   }
-
-
-
-
-
-  // async getActiveTrips(params: {
-  //   status?: string;
-  //   name?: string;
-  //   phoneNumber?: string;
-  //   page?: number;
-  //   limit?: number;
-  // }) {
-  //   const { status, name, phoneNumber, page = 1, limit = 10 } = params;
-  //   const offset = (page - 1) * limit;
-
-  //   // ✅ Inline query builder (previously getTripsWithDistanceQuery)
-  //   const filters: string[] = [];
-  //   if (status) filters.push(`t.status = '${status}'`);
-  //   if (name) filters.push(`dc."fullName" ILIKE '${name}%'`);
-  //   if (phoneNumber) filters.push(`dc."phoneNumber" ILIKE '${phoneNumber}%'`);
-
-  //   const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
-
-  //   const sql = `
-  //     SELECT 
-  //       t.id,
-  //       t."driverId",
-  //       t."passengerPhoneNumber",
-  //       t."pickupAt",
-  //       t."lastLocation",
-  //       dc."fullName",
-  //       dc."phoneNumber",
-  //       haversine_distance(
-  //           ${this.companyLat},
-  //           ${this.companyLng},
-  //           (t."lastLocation"->>'lat')::float,
-  //           (t."lastLocation"->>'lng')::float
-  //       ) AS distance
-  //     FROM "Trips" t
-  //     INNER JOIN "DriverCopy" dc ON t."driverId" = dc."driverId"
-  //     ${whereClause}
-  //     ORDER BY distance ASC
-  //     LIMIT ${limit} OFFSET ${offset};
-  //   `;
-
-  //   const trips = await this.prisma.$queryRawUnsafe(sql);
-
-  //   // ✅ Inline count logic (pagination total)
-  //   let countQuery = 'SELECT COUNT(*) FROM "Trips" t';
-  //   const countFilters: string[] = [];
-  //   if (status) countFilters.push(`t.status = '${status}'`);
-  //   if (countFilters.length) countQuery += ` WHERE ${countFilters.join(' AND ')}`;
-
-  //   const totalResult = await this.prisma.$queryRawUnsafe<{ count: string }[]>(countQuery);
-  //   const total = parseInt(totalResult[0]?.count || '0', 10);
-
-  //   return {
-  //     total,
-  //     trips,
-  //   };
-  // }
-
 
 
 
@@ -637,16 +490,20 @@ async getActiveTrips(params: {
 
 
 
-   async getTripHistoryAdmin(params: {
-    name?: string;
-    phoneNumber?: string;
-    status?: string;
-    fareMin?: number;
-    fareMax?: number;
-    distanceMin?: number;
-    distanceMax?: number;
-    page?: number;
-    limit?: number;
+
+
+
+
+async getTripHistoryAdmin(params: {
+  name?: string;
+  phoneNumber?: string;
+  status?: string;
+  fareMin?: number;
+  fareMax?: number;
+  distanceMin?: number;
+  distanceMax?: number;
+  page?: number;
+  limit?: number;
   }) {
     const {
       name,
@@ -909,5 +766,71 @@ async getDriverTrips(driverId: string, page = 1, limit = 10) {
       trips,
     };
   }
+
+
+
+
+async getTripsByPassenger(
+  passengerPhoneNumber: string,
+  params: {
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    limit?: number;
+  } = {},
+) {
+  const { status, startDate, endDate, page = 1, limit = 10 } = params;
+
+  const offset = (page - 1) * limit;
+
+  const where: any = { passengerPhoneNumber };
+
+  if (status) where.status = status;
+
+  if (startDate || endDate) {
+    where.pickupAt = {};
+    if (startDate) where.pickupAt.gte = new Date(startDate);
+    if (endDate) where.pickupAt.lte = new Date(endDate);
+  }
+
+  const [trips, total] = await Promise.all([
+    this.prisma.trips.findMany({
+      where,
+      orderBy: { pickupAt: 'desc' },
+      skip: offset,
+      take: limit,
+      include: {
+        driver: { select: { fullName: true } },
+      },
+    }),
+    this.prisma.trips.count({ where }),
+  ]);
+
+  const totalPages = Math.ceil(total / limit);
+
+  const formattedTrips = trips.map((trip) => ({
+    id: trip.id,
+    status: trip.status,
+    driverName: trip.driver?.fullName ?? null,
+    fare: trip.fare,
+    distance: trip.distance,
+    duration: trip.duration,
+    pickupLocation: trip.pickupLocation,
+    dropoffLocation: trip.dropoffLocation,
+    pickupAt: trip.pickupAt,
+    dropoffAt: trip.dropoffAt,
+    routePoints: trip.routePoints,
+    lastLocation: trip.lastLocation,
+  }));
+
+  return {
+    total,
+    page,
+    totalPages,
+    trips: formattedTrips,
+  };
+}
+
 
 }

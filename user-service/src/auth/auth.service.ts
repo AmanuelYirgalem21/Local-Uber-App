@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, UnauthorizedException, BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AfroMessageService } from './messaging/afro-message.service';
 import { TelegramGatewayService } from './messaging/telegram-gateway.service';
@@ -309,8 +309,108 @@ async activationStatus(driverId: string, status: string, rejectionReason?: strin
 
 
 
-async generateActivationCode(driverId: string) {
+// async generateActivationCode(driverId: string) {
   
+//   const driver = await this.prisma.driverInfo.findFirst({
+//     where: {
+//       id: driverId,
+//       status: 'completed',
+//     },
+//   });
+
+  
+//   if (!driver) {
+//     throw new Error('Driver not found');
+//   }
+  
+//   const updatedDriver = await this.prisma.driverInfo.update({
+//   where: { id: driverId },
+//   data: { 
+//     status: 'approved',
+//     approvedAt: new Date(), 
+//   },
+// });
+//   const { phoneNumber } = driver;
+  
+//   console.log(phoneNumber); 
+  
+  
+//   let ttlSeconds = 30* 24 * 60 * 60; 
+//   const code = Math.floor(10000000 + Math.random() * 90000000).toString();
+//   const expiresAt = new Date(Date.now() + ttlSeconds  * 1000);
+  
+//   const existingActiveOrUsed = await this.prisma.activationCodes.findFirst({
+//     where: {
+//       driverId,
+//       status: { in: ['active', 'used'] },
+//     },
+//   });
+
+// let activationRecordId: string;
+
+// if (existingActiveOrUsed?.status === 'active') {
+//   const updated = await this.prisma.activationCodes.update({
+//     where: { id: existingActiveOrUsed.id },
+//     data: { code, expiresAt },
+//   });
+  
+//   activationRecordId = updated.id;
+
+// } else if (existingActiveOrUsed?.status === 'used') {
+//   throw new Error('You cannot create a code for a user who is already active.');
+// } else {
+//   const created = await this.prisma.activationCodes.create({
+//     data: { driverId, code, expiresAt },
+//   });
+//   activationRecordId = created.id;
+
+// }
+
+
+//     try {
+//     const telegramResult = await this.telegramService.sendVerificationCode(phoneNumber, code, ttlSeconds = 300);
+//     await this.prisma.activationCodes.update({
+//       where: { id: activationRecordId },
+//       data: { channel: 'telegram' },
+//     });
+
+//     return {
+//       ok: true,
+//       message: 'Sent through Telegram',
+//     };
+//   } catch (telegramErr: any) {
+//     console.log(telegramErr);
+//     try {
+//       const smsResult = await this.afroService.sendVerficationCode( phoneNumber, code);
+//       await this.prisma.activationCodes.update({
+//         where: { id: activationRecordId },
+//         data: { channel: 'sms' },
+//       });
+
+//       return {
+//         ok: true,
+//         message: 'Sent through SMS',
+//       };
+//     } catch (smsErr: any) {
+//       await this.prisma.activationCodes.delete({
+//         where: { id: activationRecordId },
+//       });
+
+//       await this.prisma.driverInfo.update({
+//         where: { id: driverId },
+//         data: { status: 'completed' },
+//   });
+      
+//       return { ok: false, message: 'Error sending verification code. Please try again.' };
+//     }
+// }
+
+
+// }
+
+
+async approveDriverAndSendCode(driverId: string) {
+  // 1️⃣ Check if driver exists and is completed
   const driver = await this.prisma.driverInfo.findFirst({
     where: {
       id: driverId,
@@ -318,103 +418,121 @@ async generateActivationCode(driverId: string) {
     },
   });
 
-  
   if (!driver) {
-    throw new Error('Driver not found');
+    throw new NotFoundException('Driver not found or already approved/rejected.');
   }
-  
-  const updatedDriver = await this.prisma.driverInfo.update({
-  where: { id: driverId },
-  data: { 
-    status: 'approved',
-    approvedAt: new Date(), 
-  },
-});
+
+  // 2️⃣ Update driver status to approved
+  await this.prisma.driverInfo.update({
+    where: { id: driverId },
+    data: { 
+      status: 'approved',
+      approvedAt: new Date(),
+      rejectionReason: null, // clear previous rejection if any
+    },
+  });
+
   const { phoneNumber } = driver;
-  
-  console.log(phoneNumber); 
-  
-  
-  let ttlSeconds = 30* 24 * 60 * 60; 
+
+  // 3️⃣ Generate activation code
+  const ttlSeconds = 30 * 24 * 60 * 60; // 30 days
   const code = Math.floor(10000000 + Math.random() * 90000000).toString();
-  const expiresAt = new Date(Date.now() + ttlSeconds  * 1000);
-  
-  const existingActiveOrUsed = await this.prisma.activationCodes.findFirst({
+  const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
+
+  // 4️⃣ Check for existing codes
+  const existing = await this.prisma.activationCodes.findFirst({
     where: {
       driverId,
       status: { in: ['active', 'used'] },
     },
   });
 
-let activationRecordId: string;
+  let activationRecord;
 
-if (existingActiveOrUsed?.status === 'active') {
-  const updated = await this.prisma.activationCodes.update({
-    where: { id: existingActiveOrUsed.id },
-    data: { code, expiresAt },
-  });
-  
-  activationRecordId = updated.id;
-
-} else if (existingActiveOrUsed?.status === 'used') {
-  throw new Error('You cannot create a code for a user who is already active.');
-} else {
-  const created = await this.prisma.activationCodes.create({
-    data: { driverId, code, expiresAt },
-  });
-  activationRecordId = created.id;
-
-}
-
-
-    try {
-    const telegramResult = await this.telegramService.sendVerificationCode(phoneNumber, code, ttlSeconds = 300);
-    await this.prisma.activationCodes.update({
-      where: { id: activationRecordId },
-      data: { channel: 'telegram' },
+  if (existing?.status === 'active') {
+    activationRecord = await this.prisma.activationCodes.update({
+      where: { id: existing.id },
+      data: { code, expiresAt },
     });
+  } else if (existing?.status === 'used') {
+    throw new BadRequestException('Driver already has an active code.');
+  } else {
+    activationRecord = await this.prisma.activationCodes.create({
+      data: { driverId, code, expiresAt },
+    });
+  }
 
-    return {
-      ok: true,
-      message: 'Sent through Telegram',
-    };
-  } catch (telegramErr: any) {
-    console.log(telegramErr);
+  // 5️⃣ Send via Telegram/SMS
+  let method: 'telegram' | 'sms' = 'telegram';
+  try {
+    await this.telegramService.sendVerificationCode(phoneNumber, code, 300);
+  } catch (telegramErr) {
     try {
-      const smsResult = await this.afroService.sendVerficationCode( phoneNumber, code);
-      await this.prisma.activationCodes.update({
-        where: { id: activationRecordId },
-        data: { channel: 'sms' },
-      });
-
-      return {
-        ok: true,
-        message: 'Sent through SMS',
-      };
-    } catch (smsErr: any) {
-      await this.prisma.activationCodes.delete({
-        where: { id: activationRecordId },
-      });
-
+      await this.afroService.sendVerficationCode(phoneNumber, code);
+      method = 'sms';
+    } catch (smsErr) {
+      // rollback activation code and driver status
+      await this.prisma.activationCodes.delete({ where: { id: activationRecord.id } });
       await this.prisma.driverInfo.update({
         where: { id: driverId },
         data: { status: 'completed' },
-  });
-      
-      return { ok: false, message: 'Error sending verification code. Please try again.' };
+      });
+      throw new InternalServerErrorException('Failed to send activation code via Telegram and SMS.');
     }
+  }
+
+  // 6️⃣ Update channel used
+  await this.prisma.activationCodes.update({
+    where: { id: activationRecord.id },
+    data: { channel: method },
+  });
+
+  // 7️⃣ Return activation info
+  return {
+    ok: true,
+    message: `Activation code sent via ${method}`,
+    activationCode: code,
+    expiresAt,
+    driverId,
+    phoneNumber,
+    status: 'approved',
+  };
 }
 
 
+
+
+
+
+
+
+async rejectDriverRequest(driverId: string, rejectionReason: string) {
+  // Find the driver with status 'completed' (pending approval)
+  const driver = await this.prisma.driverInfo.findFirst({
+    where: { id: driverId, status: 'completed' },
+  });
+
+  if (!driver) {
+    throw new NotFoundException('Driver not found or already processed.');
+  }
+
+  // Update driver status to 'rejected' and store reason
+  const updatedDriver = await this.prisma.driverInfo.update({
+    where: { id: driverId },
+    data: {
+      status: 'rejected',
+      rejectionReason,
+    },
+  });
+
+  return {
+    ok: true,
+    message: 'Driver request rejected successfully.',
+    driverId: updatedDriver.id,
+    status: updatedDriver.status,
+    rejectionReason: updatedDriver.rejectionReason,
+  };
 }
-
-
-
-
-
-
-
-
 
 
 

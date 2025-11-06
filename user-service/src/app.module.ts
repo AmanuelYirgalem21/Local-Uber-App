@@ -10,6 +10,7 @@ import { JwtStrategy } from 'src/common/strategies/jwt.strategy';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { RabbitMQModule } from './common/rabbitmq/rabbitmq.module';
 import { AdminPrivilegesModule } from './admin-privileges/admin-privileges.module';
+import { PassengersModule } from './passengers/passengers.module';
 
 
 @Module({
@@ -25,6 +26,7 @@ import { AdminPrivilegesModule } from './admin-privileges/admin-privileges.modul
     AuthModule,
     RabbitMQModule,
     AdminPrivilegesModule,
+    PassengersModule,
   ],
   providers: [CleanupTaskService, JwtStrategy],
 

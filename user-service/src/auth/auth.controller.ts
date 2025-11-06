@@ -74,13 +74,28 @@ export class AuthController {
 
   
   
-  @Patch('send-activation/:id')
-  async generateActivationCode(@Param('id') driverId: string) {
-    return this.authService.generateActivationCode(driverId)
-  }
-  
+  // @Patch('send-activation/:id')
+  // async generateActivationCode(@Param('id') driverId: string) {
+  //   return this.authService.generateActivationCode(driverId)
+  // }
   
 
+
+
+@Patch('approve-driver/:driverId')
+  async approveDriver(@Param('driverId') driverId: string) {
+  return this.authService.approveDriverAndSendCode(driverId);
+}
+  
+
+
+@Patch('reject-driver/:id')
+async rejectDriverRequest(
+  @Param('id') driverId: string,
+  @Body('rejectionReason') rejectionReason: string,
+) {
+  return this.authService.rejectDriverRequest(driverId, rejectionReason);
+}
 
 
 
