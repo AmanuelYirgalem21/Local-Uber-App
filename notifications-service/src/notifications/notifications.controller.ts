@@ -34,4 +34,54 @@ export class NotificationsController {
     const driverId = request.user.id;
     return this.notificationsService.deleteNotification(driverId, id);
   }
+
+
+@Get('all')
+async getNotifications(
+  @Query('type') type?: 'general' | 'targeted' | 'all',
+  @Query('search') search?: string,
+  @Query('page') page = '1',
+  @Query('limit') limit = '10',
+) {
+  return this.notificationsService.getAllNotifications({
+    type,
+    search,
+    page: Number(page),
+    limit: Number(limit),
+  });
+}
+
+@Get(':id')
+async getNotificationById(@Param('id') id: string) {
+  return this.notificationsService.getNotificationById(id);
+}
+
+
+
+@Get(':id/targeted-drivers')
+async getTargetedNotificationDrivers(
+  @Param('id') notificationId: string,
+  @Query('search') search?: string,
+  @Query('page') page = '1',
+  @Query('limit') limit = '10',
+) {
+  return this.notificationsService.getTargetedNotificationDrivers(
+    notificationId,
+    search,
+    Number(page),
+    Number(limit),
+  );
+}
+
+
+@Delete('admin/:id')
+async deleteNotificationAdmin(@Param('id') id: string) {
+  return this.notificationsService.deleteNotificationAdmin(id);
+}
+
+
+@Post()
+async createNotification(@Body() body: any) {
+  return this.notificationsService.createNotification(body);
+}
 }

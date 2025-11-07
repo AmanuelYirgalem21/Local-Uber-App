@@ -28,6 +28,18 @@ enum NotificationsType {
   targeted
 }
 
+enum DriverStatus {
+  initialized
+  active
+  approved
+  suspended
+  agreed
+  completed
+  rejected
+  terminated
+  deleted
+}
+
 // Table definition
 model AppNotification {
   id         String              @id @default(uuid())
@@ -41,17 +53,7 @@ model AppNotification {
 }
 
 
-enum DriverStatus {
-  initialized
-  active
-  approved
-  suspended
-  agreed
-  completed
-  rejected
-  terminated
-  deleted
-}
+
 
 model DriverCopy {
   id          String        @id @default(uuid())
@@ -66,7 +68,8 @@ model Notification {
   type              NotificationsType
   driverIds         Json?             @db.JsonB   // List of driver IDs for targeted notifications
   deletedDriverIds  Json?             @db.JsonB   // List of drivers who deleted a general notification
-  summary           String            @db.Text
+  title             String            @db.Text
+  summery           String            @db.Text
   content           String            @db.Text
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt

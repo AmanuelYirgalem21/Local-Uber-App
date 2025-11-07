@@ -610,6 +610,10 @@ async adminLogin(email: string, password: string, deviceId: string) {
     const admin = await this.prisma.adminProfile.findUnique({ where: { email } });
     if (!admin) throw new NotFoundException('Admin not found.');
 
+    if (!admin.password) {
+    throw new UnauthorizedException('Password not set for this admin.');
+}
+
     const isMatch = await bcrypt.compare(password, admin.password);
     if (!isMatch) throw new UnauthorizedException('Invalid credentials.');
 

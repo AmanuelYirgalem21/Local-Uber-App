@@ -56,12 +56,19 @@ enum AdminType {
 enum AdminStatus {
   pending
   active
+  deleted
 }
 
 
 enum PenaltyType {
   suspension
   termination
+}
+
+enum FeedbackStatus {
+  handled
+  ongoing
+  unread
 }
 
 
@@ -237,6 +244,9 @@ model ActivationCodes {
 }
 
 
+
+
+
 model Passenger {
   id           String    @id @default(uuid())
   phoneNumber  String    @unique
@@ -256,6 +266,7 @@ model Feedback {
   id        String   @id @default(uuid())
   driverId  String
   feedback  String
+  status    FeedbackStatus  @default(unread)
   createdAt DateTime @default(now())
 
   driver    DriverInfo @relation(fields: [driverId], references: [id], onDelete: Cascade)
@@ -311,7 +322,9 @@ model AdminProfile {
   email       String       @unique @db.VarChar(255)
   status      AdminStatus  @default(pending)
   verifiedAt  DateTime?
-  password    String       @db.VarChar(255)
+  password    String?       @db.VarChar(255)
+  deletedAt   DateTime?
+  createdAt   DateTime?
 
 
   passwordResetToken AdminPasswordResetToken ?
