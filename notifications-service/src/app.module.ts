@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
+import { AppUpdateModule } from './app-update/app-update.module';
 
 
 @Module({
@@ -12,6 +13,7 @@ import { PrismaModule } from './prisma/prisma.module';
     }),
     NotificationsModule,
     PrismaModule,
+    AppUpdateModule,
 
   ],
   controllers: [],
