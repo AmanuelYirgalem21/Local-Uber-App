@@ -2,6 +2,8 @@ import { Injectable,Inject, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { z } from 'zod';
 import { BadRequestException } from '@nestjs/common';
+import { FirebaseService } from 'src/common/utilities/firebase.service';
+
 @Injectable()
 export class NotificationsService {
     constructor(private readonly prisma: PrismaService){}
@@ -229,12 +231,47 @@ async deleteNotificationAdmin(id: string) {
 
 
 
+// async createNotification(body: {
+//   title: string;
+//   summery: string;
+//   content: string;
+//   type: 'general' | 'targeted';
+//   driverIds?: string[]; // required if targeted
+// }) {
+//   const { title, summery, content, type, driverIds } = body;
+
+//   if (!title || !summery || !content || !type) {
+//     throw new BadRequestException('Missing required fields');
+//   }
+
+//   if (type === 'targeted' && (!driverIds || !Array.isArray(driverIds) || driverIds.length === 0)) {
+//     throw new BadRequestException('Driver IDs are required for targeted notifications');
+//   }
+
+//   const notification = await this.prisma.notification.create({
+//     data: {
+//       title,
+//       summery,
+//       content,
+//       type,
+//       driverIds: type === 'targeted' ? driverIds : null,
+//       deletedDriverIds: type === 'general' ? [] : null,
+//     },
+//   });
+
+//   return {
+//     ok: true,
+//     message: 'Notification created successfully',
+//     notification,
+//   };
+// }
+
 async createNotification(body: {
   title: string;
   summery: string;
   content: string;
   type: 'general' | 'targeted';
-  driverIds?: string[]; // required if targeted
+  driverIds?: string[];
 }) {
   const { title, summery, content, type, driverIds } = body;
 
@@ -246,6 +283,7 @@ async createNotification(body: {
     throw new BadRequestException('Driver IDs are required for targeted notifications');
   }
 
+  // Create notification record
   const notification = await this.prisma.notification.create({
     data: {
       title,
@@ -257,12 +295,44 @@ async createNotification(body: {
     },
   });
 
+  // Prepare push payload
+  const dataPayload: Record<string, string> = {
+    title,
+    summery,
+    content,
+    screen: 'notification', // optional for app navigation
+    notificationId: notification.id,
+  };
+
+  try {
+    if (type === 'general') {
+      // Send to topic 'all-drivers'
+      await FirebaseService.sendToTopic('all-drivers', title, summery, dataPayload);
+    } else if (type === 'targeted') {
+      // Fetch drivers' deviceTokens
+      const drivers = await this.prisma.driverCopy.findMany({
+        where: { driverId: { in: driverIds } },
+        select: { deviceTokens: true },
+      });
+
+      // Flatten all tokens
+      const allTokens = drivers.flatMap(d => d.deviceTokens || []);
+
+      // Send push to all tokens
+      await FirebaseService.sendToDevices(allTokens, title, summery, dataPayload);
+    }
+  } catch (error) {
+    console.error('Failed to send push notification', error);
+    // optional: continue without failing DB creation
+  }
+
   return {
     ok: true,
-    message: 'Notification created successfully',
+    message: 'Notification created and push sent successfully',
     notification,
   };
 }
+
 
 
 

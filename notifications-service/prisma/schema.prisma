@@ -58,6 +58,7 @@ model AppNotification {
 model DriverCopy {
   id          String        @id @default(uuid())
   driverId    String
+  deviceToken String[]
   phoneNumber String
   status      DriverStatus
 }

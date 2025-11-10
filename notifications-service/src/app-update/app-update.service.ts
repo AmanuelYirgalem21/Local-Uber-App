@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { AwsCsvService } from 'src/common/utilities/aws-csv.service';
 import { AwsUploadService } from 'src/common/utilities/aws-upload.service';
 import { ClientProxy } from '@nestjs/microservices';
+import { FirebaseService } from 'src/common/utilities/firebase.service';
 
 @Injectable()
 export class AppUpdateService {
@@ -192,6 +193,46 @@ async deleteAppUpdate(id: string) {
   };
 }
 
+// async createAppUpdate(body: any) {
+//   const { type, version, title, androidUrl, iosUrl } = body;
+
+//   // Validate required fields
+//   if (!type || !version || !title) {
+//     throw new BadRequestException('type, version, and title are required.');
+//   }
+
+//   const validTypes = ['patch', 'minor', 'major'];
+//   if (!validTypes.includes(type)) {
+//     throw new BadRequestException(`Invalid type. Must be one of: ${validTypes.join(', ')}`);
+//   }
+
+//   const newUpdate = await this.prisma.appNotification.create({
+//     data: {
+//       type,
+//       version,
+//       title,
+//       androidUrl: androidUrl || null,
+//       iosUrl: iosUrl || null,
+//     },
+//     select: {
+//       id: true,
+//       type: true,
+//       version: true,
+//       title: true,
+//       androidUrl: true,
+//       iosUrl: true,
+//       createdAt: true,
+//       updatedAt: true,
+//     },
+//   });
+
+//   return {
+//     ok: true,
+//     message: 'App update created successfully',
+//     appUpdate: newUpdate,
+//   };
+// }
+
 async createAppUpdate(body: any) {
   const { type, version, title, androidUrl, iosUrl } = body;
 
@@ -205,6 +246,7 @@ async createAppUpdate(body: any) {
     throw new BadRequestException(`Invalid type. Must be one of: ${validTypes.join(', ')}`);
   }
 
+  // Create app update record
   const newUpdate = await this.prisma.appNotification.create({
     data: {
       type,
@@ -225,9 +267,31 @@ async createAppUpdate(body: any) {
     },
   });
 
+  // Prepare data payload for the app
+  const dataPayload: Record<string, string> = {
+    type,
+    version,
+    androidUrl: androidUrl || '',
+    iosUrl: iosUrl || '',
+    screen: 'app-update', // optional: tell app to navigate
+  };
+
+  try {
+    // Send notification to topic 'all-users'
+    await FirebaseService.sendToTopic(
+      'all-users',
+      `New App Update: v${version}`,
+      title,
+      dataPayload
+    );
+  } catch (error) {
+    console.error('Failed to send push notification', error);
+    // optionally continue without failing the API
+  }
+
   return {
     ok: true,
-    message: 'App update created successfully',
+    message: 'App update created and notification sent successfully',
     appUpdate: newUpdate,
   };
 }
