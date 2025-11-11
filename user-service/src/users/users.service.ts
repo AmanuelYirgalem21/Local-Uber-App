@@ -483,12 +483,76 @@ async requestProfileUpdate(
 
 
 
+// async getOnlineDrivers(params: {
+//   name?: string;
+//   phoneNumber?: string;
+//   page?: number;
+//   limit?: number;
+//   centerLat?: number;   // optional custom center
+//   centerLng?: number;
+// }) {
+//   const { name, phoneNumber, page = 1, limit = 10, centerLat, centerLng } = params;
+//   const offset = (page - 1) * limit;
+
+//   // Use provided coordinates or default company center
+//   const lat = centerLat ?? this.companyLat;
+//   const lng = centerLng ?? this.companyLng;
+
+//   const filters: string[] = [`dd.state = 'online'`];
+//   if (name) filters.push(`di."fullName" ILIKE '${name}%'`);
+//   if (phoneNumber) filters.push(`di."phoneNumber" ILIKE '${phoneNumber}%'`);
+
+//   const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+
+//   const sql = `
+//     SELECT 
+//       di.id,
+//       di."fullName",
+//       di."phoneNumber",
+//       di."photo",
+//       haversine_distance(
+//           ${lat},
+//           ${lng},
+//           (di."lastLocation"->>'lat')::float,
+//           (di."lastLocation"->>'lng')::float
+//       ) AS distance
+//     FROM "DriverInfo" di
+//     INNER JOIN "DriverDevice" dd ON di.id = dd."driverId"
+//     ${whereClause}
+//     ORDER BY distance ASC
+//     LIMIT ${limit} OFFSET ${offset};
+//   `;
+
+//   const drivers = await this.prisma.$queryRawUnsafe(sql);
+
+//   // total count for pagination
+//   let countQuery = `
+//     SELECT COUNT(*) 
+//     FROM "DriverInfo" di
+//     INNER JOIN "DriverDevice" dd ON di.id = dd."driverId"
+//     WHERE dd.state = 'online'
+//   `;
+//   if (name) countQuery += ` AND di."fullName" ILIKE '${name}%'`;
+//   if (phoneNumber) countQuery += ` AND di."phoneNumber" ILIKE '${phoneNumber}%'`;
+
+//   const totalResult = await this.prisma.$queryRawUnsafe<{ count: string }[]>(countQuery);
+//   const total = parseInt(totalResult[0]?.count || '0', 10);
+
+//   return { total, drivers };
+// }
+
+
+
+
+
+
+
 async getOnlineDrivers(params: {
   name?: string;
   phoneNumber?: string;
   page?: number;
   limit?: number;
-  centerLat?: number;   // optional custom center
+  centerLat?: number;
   centerLng?: number;
 }) {
   const { name, phoneNumber, page = 1, limit = 10, centerLat, centerLng } = params;
@@ -498,12 +562,14 @@ async getOnlineDrivers(params: {
   const lat = centerLat ?? this.companyLat;
   const lng = centerLng ?? this.companyLng;
 
+  // Build filters
   const filters: string[] = [`dd.state = 'online'`];
   if (name) filters.push(`di."fullName" ILIKE '${name}%'`);
   if (phoneNumber) filters.push(`di."phoneNumber" ILIKE '${phoneNumber}%'`);
 
   const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
 
+  // Main driver query
   const sql = `
     SELECT 
       di.id,
@@ -525,28 +591,48 @@ async getOnlineDrivers(params: {
 
   const drivers = await this.prisma.$queryRawUnsafe(sql);
 
-  // total count for pagination
-  let countQuery = `
+  // Count queries
+  const filteredCountQuery = `
     SELECT COUNT(*) 
     FROM "DriverInfo" di
     INNER JOIN "DriverDevice" dd ON di.id = dd."driverId"
-    WHERE dd.state = 'online'
+    ${whereClause};
   `;
-  if (name) countQuery += ` AND di."fullName" ILIKE '${name}%'`;
-  if (phoneNumber) countQuery += ` AND di."phoneNumber" ILIKE '${phoneNumber}%'`;
 
-  const totalResult = await this.prisma.$queryRawUnsafe<{ count: string }[]>(countQuery);
-  const total = parseInt(totalResult[0]?.count || '0', 10);
+  const totalOnlineQuery = `
+    SELECT COUNT(*) 
+    FROM "DriverDevice"
+    WHERE state = 'online';
+  `;
 
-  return { total, drivers };
+  const totalActiveTripsQuery = `
+    SELECT COUNT(*) 
+    FROM "Trip"
+    WHERE status = 'active';
+  `;
+
+  const [filteredCountResult, totalOnlineResult, totalActiveTripsResult] =
+    await Promise.all([
+      this.prisma.$queryRawUnsafe<{ count: string }[]>(filteredCountQuery),
+      this.prisma.$queryRawUnsafe<{ count: string }[]>(totalOnlineQuery),
+      this.prisma.$queryRawUnsafe<{ count: string }[]>(totalActiveTripsQuery),
+    ]);
+
+  const totalFiltered = parseInt(filteredCountResult[0]?.count || '0', 10);
+  const totalOnlineDrivers = parseInt(totalOnlineResult[0]?.count || '0', 10);
+  const totalActiveTrips = parseInt(totalActiveTripsResult[0]?.count || '0', 10);
+
+  return {
+    meta: {
+      totalFiltered,
+      totalOnlineDrivers,
+      totalActiveTrips,
+      page,
+      limit,
+    },
+    drivers,
+  };
 }
-
-
-
-
-
-
-
 
 
 

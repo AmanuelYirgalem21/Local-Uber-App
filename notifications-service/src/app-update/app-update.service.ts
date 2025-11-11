@@ -18,58 +18,104 @@ export class AppUpdateService {
         private readonly configService: ConfigService ){}
 
 
-    async getAppUpdates(params: {
-    search?: string;
-    type?: string;
-    page: number;
-    limit: number;
-  }) {
-    const { search, type, page, limit } = params;
+  // async getAppUpdates(params: {
+  //   search?: string;
+  //   type?: string;
+  //   page: number;
+  //   limit: number;
+  // }) {
+  //   const { search, type, page, limit } = params;
 
-    const where: any = {};
+  //   const where: any = {};
 
-    // 🔍 Filter by version search
-    if (search) {
-      where.version = { contains: search, mode: 'insensitive' };
-    }
+  //   // 🔍 Filter by version search
+  //   if (search) {
+  //     where.version = { contains: search, mode: 'insensitive' };
+  //   }
 
-    // 🎯 Filter by type (supports multiple types or "all")
-    if (type && type !== 'all') {
-      const types = Array.isArray(type)
-        ? type
-        : type.split(',').map((t) => t.trim());
-      where.type = { in: types };
-    }
+  //   // 🎯 Filter by type (supports multiple types or "all")
+  //   if (type && type !== 'all') {
+  //     const types = Array.isArray(type)
+  //       ? type
+  //       : type.split(',').map((t) => t.trim());
+  //     where.type = { in: types };
+  //   }
 
-    // 📄 Pagination
-    const skip = (page - 1) * limit;
+  //   // 📄 Pagination
+  //   const skip = (page - 1) * limit;
 
-    const [data, total] = await Promise.all([
-      this.prisma.appNotification.findMany({
-        where,
-        select: {
-          type: true,
-          version: true,
-          title: true,
-          createdAt: true,
-        },
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: limit,
-      }),
-      this.prisma.appNotification.count({ where }),
-    ]);
+  //   const [data, total] = await Promise.all([
+  //     this.prisma.appNotification.findMany({
+  //       where,
+  //       select: {
+  //         type: true,
+  //         version: true,
+  //         title: true,
+  //         createdAt: true,
+  //       },
+  //       orderBy: { createdAt: 'desc' },
+  //       skip,
+  //       take: limit,
+  //     }),
+  //     this.prisma.appNotification.count({ where }),
+  //   ]);
 
-    return {
-      ok: true,
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-      data,
-    };
+  //   return {
+  //     ok: true,
+  //     total,
+  //     page,
+  //     limit,
+  //     totalPages: Math.ceil(total / limit),
+  //     data,
+  //   };
+  // }
+
+async getAppUpdates(params: {
+  search?: string;
+  type?: string;
+  page: number;
+  limit: number;
+}) {
+  const { search, type, page, limit } = params;
+
+  const where: any = {};
+
+  // 🔍 Filter by version search
+  if (search) {
+    where.version = { contains: search, mode: 'insensitive' };
   }
 
+  // 🎯 Filter by type (supports multiple types or "all")
+  if (type && type !== 'all') {
+    const types = Array.isArray(type)
+      ? type
+      : type.split(',').map((t) => t.trim());
+    where.type = { in: types };
+  }
+
+  // Fetch all updates ordered by createdAt descending
+  const allUpdates = await this.prisma.appNotification.findMany({
+    where,
+    select: {
+      version: true, // only include version
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  // Keep only the latest + previous version
+  const data = allUpdates.slice(0, 2);
+
+  const total = allUpdates.length;
+
+  return {
+    ok: true,
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+    data,
+  };
+}
 
 
   async exportAppUpdatesToCsv(params: { type?: string; startDate?: string; endDate?: string }) {
@@ -147,30 +193,64 @@ export class AppUpdateService {
     return { url: fileUrl };
   }
 
-  async getAppUpdateById(id: string) {
+
+
+
+//   async getAppUpdateById(id: string) {
+//   const update = await this.prisma.appNotification.findUnique({
+//     where: { id },
+//     select: {
+//       id: true,
+//       type: true,
+//       version: true,
+//       title: true,
+//       androidUrl: true,
+//       iosUrl: true,
+//       createdAt: true,
+//       updatedAt: true,
+//     },
+//   });
+
+//   if (!update) {
+//     throw new NotFoundException(`App update with ID ${id} not found.`);
+//   }
+
+//   return {
+//     ok: true,
+//     data: update,
+//   };
+// }
+
+
+async getAppUpdateById(id: string) {
+  // Fetch the update by ID first
   const update = await this.prisma.appNotification.findUnique({
     where: { id },
-    select: {
-      id: true,
-      type: true,
-      version: true,
-      title: true,
-      androidUrl: true,
-      iosUrl: true,
-      createdAt: true,
-      updatedAt: true,
-    },
+    select: { version: true, createdAt: true },
   });
 
   if (!update) {
     throw new NotFoundException(`App update with ID ${id} not found.`);
   }
 
+  // Fetch the previous version (created before this update)
+  const previousUpdate = await this.prisma.appNotification.findFirst({
+    where: {
+      createdAt: { lt: update.createdAt },
+    },
+    select: { version: true },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  const data = [update];
+  if (previousUpdate) data.push(previousUpdate);
+
   return {
     ok: true,
-    data: update,
+    data,
   };
 }
+
 
 async deleteAppUpdate(id: string) {
   // Check if the update exists

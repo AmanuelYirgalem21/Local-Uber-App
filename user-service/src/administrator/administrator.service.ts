@@ -8,6 +8,8 @@ import { AwsCsvService } from 'src/common/utilities/aws-csv.service';
 import { AwsUploadService } from 'src/common/utilities/aws-upload.service';
 import { ClientProxy } from '@nestjs/microservices';
 import * as bcrypt from 'bcrypt';
+import { EmailService } from './email.service';
+import { v4 as uuidv4} from 'uuid';
 
 
 @Injectable()
@@ -16,7 +18,9 @@ export class AdministratorService {
             private readonly prisma: PrismaService,
             private readonly awsCsvService: AwsCsvService,
             private readonly awsUpload: AwsUploadService,
-            private readonly configService: ConfigService ){}
+            private readonly configService: ConfigService,
+            private emailService: EmailService
+           ){}
 
 
 async getAdmins(params: {
@@ -162,48 +166,110 @@ async updateAdmin(id: string, body: any) {
 }
 
 
-async createAdmin(body: any) {
-  const { type, fullName, email, phoneNumber } = body;
 
-  // Validate required fields
-  if (!type || !fullName || !email || !phoneNumber) {
-    throw new BadRequestException('Missing required fields');
+
+
+// async createAdmin(body: any) {
+//   const { type, fullName, email, phoneNumber } = body;
+
+//   // Validate required fields
+//   if (!type || !fullName || !email || !phoneNumber) {
+//     throw new BadRequestException('Missing required fields');
+//   }
+
+//   // Check if email or phone number already exists
+//   const existing = await this.prisma.adminProfile.findFirst({
+//     where: {
+//       OR: [{ email }, { phoneNumber }],
+//     },
+//   });
+
+//   if (existing) {
+//     throw new BadRequestException('Admin with this email or phone number already exists');
+//   }
+
+//   // Create the new admin (status is pending by default)
+//   const newAdmin = await this.prisma.adminProfile.create({
+//     data: {
+//       type,
+//       fullName,
+//       email,
+//       phoneNumber,
+//       status: 'pending',
+//       createdAt: new Date(),
+//     },
+//     select: {
+//       id: true,
+//       type: true,
+//       fullName: true,
+//       email: true,
+//       phoneNumber: true,
+//       status: true,
+//       createdAt: true,
+//     },
+//   });
+
+//   return newAdmin;
+// }
+
+
+ async createAdmin(body: any) {
+    const { type, fullName, email, phoneNumber } = body;
+
+    // Validate required fields
+    if (!type || !fullName || !email || !phoneNumber) {
+      throw new BadRequestException('Missing required fields');
+    }
+
+    // Check if email or phone number already exists
+    const existing = await this.prisma.adminProfile.findFirst({
+      where: { OR: [{ email }, { phoneNumber }] },
+    });
+
+    if (existing) {
+      throw new BadRequestException('Admin with this email or phone number already exists');
+    }
+
+    // Create the new admin (status is pending)
+    const newAdmin = await this.prisma.adminProfile.create({
+      data: {
+        type,
+        fullName,
+        email,
+        phoneNumber,
+        status: 'pending',
+        createdAt: new Date(),
+      },
+      select: {
+        id: true,
+        type: true,
+        fullName: true,
+        email: true,
+        phoneNumber: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+
+    // Generate a token for setting password
+    const token = uuidv4();
+
+    // Send "Set New Password" email
+    try {
+      const setPasswordUrl = `https://your-frontend/reset-password?token=${token}`;
+      await this.emailService.sendEmail({
+        email: newAdmin.email,
+        subject: 'Set Your Admin Password',
+        html: `<p>Hi ${fullName},</p>
+               <p>Your admin account has been created. Click <a href="${setPasswordUrl}">here</a> to set your password.</p>
+               <p>This link will expire in 15 minutes.</p>`,
+      });
+    } catch (error) {
+      throw new BadRequestException('Failed to send password setup email.');
+    }
+
+    return newAdmin;
   }
-
-  // Check if email or phone number already exists
-  const existing = await this.prisma.adminProfile.findFirst({
-    where: {
-      OR: [{ email }, { phoneNumber }],
-    },
-  });
-
-  if (existing) {
-    throw new BadRequestException('Admin with this email or phone number already exists');
-  }
-
-  // Create the new admin (status is pending by default)
-  const newAdmin = await this.prisma.adminProfile.create({
-    data: {
-      type,
-      fullName,
-      email,
-      phoneNumber,
-      status: 'pending',
-      createdAt: new Date(),
-    },
-    select: {
-      id: true,
-      type: true,
-      fullName: true,
-      email: true,
-      phoneNumber: true,
-      status: true,
-      createdAt: true,
-    },
-  });
-
-  return newAdmin;
-}
 
 
 async restoreAdmin(id: string) {

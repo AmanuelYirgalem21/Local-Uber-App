@@ -131,4 +131,3 @@ fetchAndStoreEthiopianHolidays(year)
   // psql "postgresql://postgres:1234@localhost:5432/trip_service_db"
 
 
-  // SELECT * FROM "Holiday" ORDER BY date ASC;
