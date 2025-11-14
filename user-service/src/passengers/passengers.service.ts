@@ -18,7 +18,7 @@ export class PassengersService {
 
     
 
-    async getPassengers(params: {
+async getPassengers(params: {
   phoneNumber?: string;
   minTrips?: number;
   maxTrips?: number;

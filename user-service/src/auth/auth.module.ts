@@ -6,6 +6,8 @@ import { AfroMessageService } from './messaging/afro-message.service';
 import { TelegramGatewayService } from './messaging/telegram-gateway.service';
 import { EmailService } from './messaging/email.service';
 import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
+import { AwsCsvService } from 'src/common/utilities/aws-csv.service';
+import { AwsUploadService } from 'src/common/utilities/aws-upload.service';
 import { z } from 'zod';
 
 
@@ -29,7 +31,7 @@ import { z } from 'zod';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AfroMessageService, TelegramGatewayService, EmailService],
+  providers: [AuthService, AfroMessageService, TelegramGatewayService, EmailService, AwsCsvService, AwsUploadService],
   exports: [],
 
 })

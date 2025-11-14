@@ -10,7 +10,12 @@ import { z } from 'zod';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { StatusGuard } from 'src/common/guards/status.guard';
 import { Status } from 'src/common/decorators/status.decorator';
+import { ApiTags, ApiOperation, ApiBody, ApiResponse } from '@nestjs/swagger';
+import { SendOtpDto } from './schemas/auth-schema ';
 
+
+
+@ApiTags("Authentication")
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -20,6 +25,11 @@ export class AuthController {
 
 
   @Post('send-otp')
+  @ApiOperation({ summary: 'Send OTP verification code to a phone number' })
+  @ApiBody({ type: SendOtpDto, description: 'Phone number to receive OTP' })
+  @ApiResponse({ status: 201, description: 'OTP sent successfully', schema: { example: { message: 'Sent through Telegram' } } })
+  @ApiResponse({ status: 400, description: 'User must wait before requesting another code' })
+  @ApiResponse({ status: 500, description: 'Error sending verification code' })
   async sendOTPCode(
     @Body(new ZodValidationPipe(phoneNumberSchema)) body: z.infer<typeof phoneNumberSchema>,
   ) {

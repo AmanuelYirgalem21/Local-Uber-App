@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { createZodDto } from 'nestjs-zod';
+
 
 
 export const phoneNumberSchema = z.object({
@@ -6,6 +8,8 @@ export const phoneNumberSchema = z.object({
     .string()
     .regex(/^\+251\d{9}$/, 'Invalid phone number format. Use +2519XXXXXXXX'),
 });
+
+export class SendOtpDto extends createZodDto(phoneNumberSchema) {}
 
 
 export const verifyCodeSchema = phoneNumberSchema.extend({

@@ -9,12 +9,11 @@ import { CleanupTaskService } from './common/utilities/cleanup-task.service';
 import { JwtStrategy } from 'src/common/strategies/jwt.strategy';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { RabbitMQModule } from './common/rabbitmq/rabbitmq.module';
-import { AdminPrivilegesModule } from './admin-privileges/admin-privileges.module';
 import { PassengersModule } from './passengers/passengers.module';
 import { CodesModule } from './codes/codes.module';
 import { AdministratorModule } from './administrator/administrator.module';
 import { FeedbacksModule } from './feedbacks/feedbacks.module';
-
+import { AwsCsvService } from './common/utilities/aws-csv.service';
 
 @Module({
   imports: [
@@ -28,7 +27,6 @@ import { FeedbacksModule } from './feedbacks/feedbacks.module';
     UsersModule,
     AuthModule,
     RabbitMQModule,
-    AdminPrivilegesModule,
     PassengersModule,
     CodesModule,
     AdministratorModule,

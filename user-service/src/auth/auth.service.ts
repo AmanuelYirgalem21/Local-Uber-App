@@ -97,10 +97,7 @@ async sendOTPCode(phoneNumber: string, ttlMinutes = 3) {
   if (existing) {
     const remaining = 60 - Math.floor((Date.now() - existing.createdAt.getTime()) / 1000);
     if (remaining > 0)
-      return {
-    ok: false,
-    message: `Please wait ${remaining} seconds before requesting another code.`,
-  };
+      throw new BadRequestException(`Please wait ${remaining} seconds before requesting another code.`);
 }
 
   const ttl = ttlMinutes * 60 ;
@@ -129,25 +126,17 @@ async sendOTPCode(phoneNumber: string, ttlMinutes = 3) {
 
   try {
     const telegramResult = await this.telegramService.sendVerificationCode(phoneNumber, code, ttl);
-    return {
-      ok: true,
-      message: 'Sent through Telegram',
-    };
+    return { message: 'Sent through Telegram' };
+
   } catch (telegramErr: any) {
     try {
       const smsResult = await this.afroService.sendVerficationCode( phoneNumber, code);
-      return {
-        ok: true,
-        message: 'Sent through SMS',
-      };
+      return { message: 'Sent through SMS' };
     } catch (smsErr: any) {
-      return {
-        ok: false,
-        message: 'Error sending verification code. Please try again.',
-      };
+      throw new InternalServerErrorException( 'Error sending verification code. Please try again.');
+
     }
 }
-
 
 }
 

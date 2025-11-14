@@ -3,6 +3,7 @@ import { AppModule } from './app.module';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+  import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
 // Top of main.ts
 process.on('uncaughtException', (err) => {
@@ -20,8 +21,11 @@ process.on('unhandledRejection', (reason: any) => {
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.useGlobalFilters(new AllExceptionsFilter());
+
   app.useGlobalInterceptors(new TransformInterceptor());
-   app.connectMicroservice<MicroserviceOptions>({
+
+  app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.RMQ,
     options: {
       urls: ['amqp://guest:guest@localhost:5672'],
@@ -29,6 +33,15 @@ async function bootstrap() {
       queueOptions: { durable: true },
     },
   });
+
+    // ----- SWAGGER SETUP HERE -----
+  const config = new DocumentBuilder()
+    .setTitle('User Service API')
+    .setDescription('API documentation for User Service')
+    .setVersion('1.0')
+    .build();
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('api', app, document); // available at /api
 
   await app.startAllMicroservices();
   await app.listen(process.env.PORT ?? 3000);
