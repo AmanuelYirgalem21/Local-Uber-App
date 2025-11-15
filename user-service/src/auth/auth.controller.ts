@@ -1,7 +1,7 @@
 import { Controller, Post, Body, Query, UseGuards, Patch, Request, Param, Get, BadRequestException } from '@nestjs/common';
 import {
   phoneNumberSchema,
-  verifyCodeSchema,
+  verifyOtpSchema,
   activateCodeSchema,
   refreshTokenSchema } from './schemas/auth-schema ';  
 import { AuthService } from './auth.service';
@@ -11,7 +11,10 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { StatusGuard } from 'src/common/guards/status.guard';
 import { Status } from 'src/common/decorators/status.decorator';
 import { ApiTags, ApiOperation, ApiBody, ApiResponse } from '@nestjs/swagger';
-import { SendOtpDto } from './schemas/auth-schema ';
+import { SendOtpDto, RefreshTokenDto, VerifyOtpDto } from './schemas/auth-schema ';
+import { RefreshTokenDataDto, VerifyOtpDataDto } from './responses/auth-response';
+import { ApiSuccessResponse } from 'src/common/swagger/decorators/api-success-response.decorator';
+import { ApiErrorResponse } from 'src/common/swagger/decorators/api-error-response.decorator';
 
 
 
@@ -23,17 +26,17 @@ export class AuthController {
 
 
 
-
   @Post('send-otp')
-  @ApiOperation({ summary: 'Send OTP verification code to a phone number' })
-  @ApiBody({ type: SendOtpDto, description: 'Phone number to receive OTP' })
-  @ApiResponse({ status: 201, description: 'OTP sent successfully', schema: { example: { message: 'Sent through Telegram' } } })
-  @ApiResponse({ status: 400, description: 'User must wait before requesting another code' })
-  @ApiResponse({ status: 500, description: 'Error sending verification code' })
+  @ApiOperation({ summary: 'Send OTP verification code' })
+  @ApiBody({ type: SendOtpDto })
+  @ApiSuccessResponse("Sent through Telegram")  
+  @ApiErrorResponse(400, "Please wait 60 seconds before requesting another code")
+  @ApiErrorResponse(500, "Error sending verification code. Please try again.")
   async sendOTPCode(
-    @Body(new ZodValidationPipe(phoneNumberSchema)) body: z.infer<typeof phoneNumberSchema>,
+    @Body(new ZodValidationPipe(phoneNumberSchema)) 
+    body: z.infer<typeof phoneNumberSchema>,
   ) {
-      return this.authService.sendOTPCode(body.phoneNumber);
+    return this.authService.sendOTPCode(body.phoneNumber);
   }
 
 
@@ -41,43 +44,47 @@ export class AuthController {
 
 
 
+
   
-  @Post('refresh-token')
-  async refresh(
+  @Post('refresh-access-token')
+  @ApiOperation({ summary: 'Refresh access token using a refresh token' })
+  @ApiBody({ type: RefreshTokenDto })
+  @ApiSuccessResponse('Access token refreshed successfully', RefreshTokenDataDto)
+  @ApiErrorResponse(400, 'Invalid request')
+  @ApiErrorResponse(401, 'Unauthorized / Invalid refresh token')
+  @ApiErrorResponse(403, 'Forbidden / Device not allowed')
+  @ApiErrorResponse(404, 'Refresh token not found')  
+  async refreshAccessToken(
     @Body(new ZodValidationPipe(refreshTokenSchema))body: z.infer<typeof refreshTokenSchema>,) {
-    return this.authService.refreshAccessToken(body.driverId, body.deviceId, body.refreshToken);
+      return this.authService.refreshAccessToken(body.refreshToken, body.deviceId);
   }
 
 
 
 
-
-
   
-
   @Post('verify-otp')
-  async verify(
-    @Body(new ZodValidationPipe(verifyCodeSchema)) body: z.infer<typeof verifyCodeSchema>,
+  @ApiOperation({ summary: 'Verify phone number with OTP and login/register driver' })
+  @ApiBody({ type: VerifyOtpDto }) 
+  @ApiSuccessResponse('Phone verified successfully.', VerifyOtpDataDto)
+  @ApiErrorResponse(400, 'Invalid request body')
+  @ApiErrorResponse(401, 'Invalid verification code')
+  @ApiErrorResponse(404, 'No valid verification code found for this number')
+  async verifyOTPCode(
+    @Body(new ZodValidationPipe(verifyOtpSchema)) body:  z.infer<typeof verifyOtpSchema>,
   ) {
-    return this.authService.verifyOTPCode(body.phoneNumber, body.code, body.deviceId);
+    return this.authService.verifyOTPCode(
+      body.phoneNumber,
+      body.code,
+      body.deviceId,
+    );
   }
-  
-  
-  
 
 
 
 
 
-  @Get('activation-status')
-  @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('rejected', 'approved', 'completed') 
-  async activationStatus(
-    @Request() request: any) {
-    const { id, status, rejectionReason } = request.user;
-    return this.authService.activationStatus(id, status, rejectionReason);
-  }
-  
+
   
 
 

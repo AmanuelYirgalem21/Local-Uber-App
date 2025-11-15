@@ -19,7 +19,7 @@ Content-Type: application/json
 
 {
   "phoneNumber": "+251919546470",
-  "code": "7067",
+  "code": "2028",
   "deviceId":"123456789"
 }
 

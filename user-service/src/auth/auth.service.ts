@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException, UnauthorizedException, BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, UnauthorizedException, BadRequestException, InternalServerErrorException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AfroMessageService } from './messaging/afro-message.service';
 import { TelegramGatewayService } from './messaging/telegram-gateway.service';
@@ -37,47 +37,70 @@ export class AuthService {
 
 
 
-  
 
-  
-  async generateAndStoreRefreshToken(driverId: string, deviceId: string) {
-    const existing = await this.prisma.refreshToken.findUnique({
-      where: { driverId_deviceId: { driverId, deviceId } },
-    });
-    
-    if (existing?.revoked) {
-      throw new Error('You are not allowed to log in from this device.');
-    }
-    const refreshToken = uuidv4();
-    const refreshTokenHash = await this.hashCode(refreshToken);
-    
+async generateAndStoreRefreshToken(
+  userId: string,                   
+  deviceId: string,
+  userType: 'driver' | 'admin',
+) {
+  // Check if a token already exists for this user + device
+  const existing = await this.prisma.refreshToken.findFirst({
+    where: {
+      deviceId,
+      OR: [
+        { driverId: userId },
+        { adminId: userId },
+      ],
+    },
+  });
 
-    const expiresInDays = parseInt(this.config.get<string>('JWT_REFRESH_EXPIRE') || '7');
-    console.log(expiresInDays);
+  if (existing?.revoked) {
+    throw new ForbiddenException('You are not allowed to log in from this device.');
+  }
 
-    const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
-    console.log(expiresAt);
+  const refreshToken = uuidv4();
+  const refreshTokenHash = await this.hashCode(refreshToken);
 
+  const expiresInDays = parseInt(this.config.get<string>('JWT_REFRESH_EXPIRE') || '7');
+  const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
 
-
-
+  // Upsert token record
+  if (userType === 'driver') {
     await this.prisma.refreshToken.upsert({
-      where: { driverId_deviceId: { driverId, deviceId } },
+      where: { driverId_deviceId: { driverId: userId, deviceId } },
       update: {
         token: refreshTokenHash,
         expiresAt,
+        userType,
       },
       create: {
-        driverId,
+        driverId: userId,
         deviceId,
         token: refreshTokenHash,
         expiresAt,
+        userType,
       },
     });
-    
-    return refreshToken;
+  } else if (userType === 'admin') {
+    await this.prisma.refreshToken.upsert({
+      where: { adminId_deviceId: { adminId: userId, deviceId } },
+      update: {
+        token: refreshTokenHash,
+        expiresAt,
+        userType,
+      },
+      create: {
+        adminId: userId,
+        deviceId,
+        token: refreshTokenHash,
+        expiresAt,
+        userType,
+      },
+    });
   }
 
+  return refreshToken;
+}
 
 
 
@@ -164,14 +187,13 @@ async verifyOTPCode(phoneNumber: string, code: string, deviceId: string) {
     where: { phoneNumber },
   });
 
-
   if (!record) {
-    return { ok: false, message: 'No valid verification code found for this number.' };
+    throw new NotFoundException('No valid verification code found for this number.');
   }
-  
+
   const isValid = await bcrypt.compare(code, record.code);
   if (!isValid) {
-    return { ok: false, message: 'Invalid verification code.' };
+    throw new UnauthorizedException('Invalid verification code.');
   }
 
   await this.prisma.verificationCodes.delete({
@@ -179,117 +201,189 @@ async verifyOTPCode(phoneNumber: string, code: string, deviceId: string) {
   });
 
   let driver = await this.prisma.driverInfo.findUnique({
-    where: { phoneNumber: record.phoneNumber },
+    where: { phoneNumber },
+    include: { penalties: true },
   });
-  
+
   if (!driver) {
     driver = await this.prisma.driverInfo.create({
       data: {
-        phoneNumber: record.phoneNumber,
+        phoneNumber,
         status: 'initialized',
       },
+      include: { penalties: true },
     });
   }
+
   const existingDevice = await this.prisma.driverDevice.findUnique({
-    where: { driverId_deviceId: { driverId: driver.id, deviceId: deviceId } },
+    where: {
+      driverId_deviceId: { driverId: driver.id, deviceId },
+    },
   });
-  
+
   if (!existingDevice) {
     await this.prisma.driverDevice.create({
       data: {
         driverId: driver.id,
-        deviceId: deviceId,
+        deviceId,
         state: 'offline',
       },
     });
   }
-  
-  const accessToken = await this.jwtService.signAsync({ driverId: driver.id, deviceId });
-  const refreshToken = await this.generateAndStoreRefreshToken(driver.id, deviceId);
 
-  return {
-    ok: true,
-    message: 'Phone verified.',
-    driver: {
-      id: driver.id,
-      status: driver.status,
-      ...(driver.rejectionReason && { rejectionReason: driver.rejectionReason })
-    },
-    accessToken,
-    refreshToken,
-  };
-
-}
-
-
-
-
-
-
-
-
-
-
-async refreshAccessToken(driverId: string, deviceId: string, refreshToken: string) {
-  
-  const tokenRecord = await this.prisma.refreshToken.findUnique({
-    where: { driverId_deviceId: { driverId, deviceId } },
+  const accessToken = await this.jwtService.signAsync({
+    driverId: driver.id,
+    deviceId,
+    userType: 'driver',
   });
 
-  if (!tokenRecord) throw new Error('Refresh token not found');
-
-  const isValid = await bcrypt.compare(refreshToken, tokenRecord.token);
-  if (!isValid) throw new Error('Invalid refresh token');
-
-  console.log(tokenRecord);
-    
-  if (tokenRecord.revoked)
-    throw new Error('You are not allowed to log in from this device.');
-  
-  if (tokenRecord.expiresAt < new Date())
-    throw new Error('Refresh token has expired. Please log in again.');
-  
-  const newAccessToken = await this.jwtService.signAsync({ driverId, deviceId });
-  const newRefreshToken = await this.generateAndStoreRefreshToken(driverId, deviceId);
-  
-  return { driverId, accessToken: newAccessToken, refreshToken: newRefreshToken };
-
-}
+  const refreshToken = await this.generateAndStoreRefreshToken(
+    driver.id,
+    deviceId,
+    'driver',
+  );
 
 
+  let penaltyResponse: any = null;
 
-
-
-
-
-
-
-
-
-async activationStatus(driverId: string, status: string, rejectionReason?: string | null) {
-  if (status === 'rejected') {
-    return {
-      id: driverId,
-      status,
-      rejectionReason: rejectionReason || null,
-    };
-  } else if (status === 'completed') {
-    return {
-      id: driverId,
-      status: 'completed',
-      message: 'Please wait until the admin reviews your request.',
-    };
-  } else {
-    const activeActivation = await this.prisma.activationCodes.findFirst({
-      where: { driverId, status: 'active' },
-});
-    return {
-      id: driverId,
-      status,
-      channel: activeActivation?.channel,
+  if (
+    driver.penalties &&
+    (driver.status === 'suspended' || driver.status === 'terminated')
+  ) {
+    penaltyResponse = {
+      title: driver.penalties.title,
+      type: driver.penalties.type,
+      description: driver.penalties.description,
+      startAt: driver.penalties.startAt,
+      endAt: driver.penalties.endAt ?? null, 
     };
   }
+
+  return {
+    message: 'Phone verified successfully.',
+    data: {
+      driver: {
+        id: driver.id,
+        status: driver.status,
+        ...(driver.rejectionReason && { rejectionReason: driver.rejectionReason }),
+        ...(penaltyResponse && { penalty: penaltyResponse }),
+      },
+      accessToken,
+      refreshToken,
+    },
+  };
 }
+
+
+
+// async refreshAccessToken(userId: string, deviceId: string, refreshToken: string) {
+  
+//   const tokenRecord = await this.prisma.refreshToken.findFirst({
+//     where: {
+//       deviceId,
+//       OR: [
+//         { driverId: userId },
+//         { adminId: userId },
+//       ],
+//     },
+//   });
+
+
+//   if (!tokenRecord) throw new NotFoundException('Refresh token not found');
+
+//   const isValid = await bcrypt.compare(refreshToken, tokenRecord.token);
+//   if (!isValid) throw new UnauthorizedException('Invalid refresh token');
+
+    
+//   if (tokenRecord.revoked)
+//     throw new ForbiddenException('You are not allowed to log in from this device.');
+  
+//   if (tokenRecord.expiresAt < new Date())
+//     throw new UnauthorizedException('Refresh token has expired. Please log in again.');
+
+//   const newAccessToken = await this.jwtService.signAsync({
+//     userId,
+//     deviceId,
+//     userType: tokenRecord.userType, // driver or admin
+//   });
+
+//   const newRefreshToken = await this.generateAndStoreRefreshToken(
+//     userId,
+//     deviceId,
+//     tokenRecord.userType,   
+//   );
+    
+//   return {
+//     message: 'Access token refreshed successfully',
+//     data: {
+//       userId,
+//       accessToken: newAccessToken,
+//       refreshToken: newRefreshToken,
+//     },
+//   };
+// }
+
+
+
+
+async refreshAccessToken(refreshToken: string, deviceId: string) {
+
+  const payload = await this.jwtService.verifyAsync<{ userId: string; userType: 'driver' | 'admin' }>(
+    refreshToken,
+    { secret: this.config.get('JWT_REFRESH_SECRET') },
+  );
+
+  const { userId, userType } = payload;
+
+  const tokenRecord = await this.prisma.refreshToken.findFirst({
+    where: {
+      deviceId,
+      revoked: false,
+      OR: [
+        { driverId: userType === 'driver' ? userId : undefined },
+        { adminId: userType === 'admin' ? userId : undefined },
+      ],
+    },
+  });
+
+  if (!tokenRecord || tokenRecord.expiresAt < new Date()) {
+    throw new UnauthorizedException('Invalid refresh token');
+  }
+
+  // 3️⃣ Validate token hash
+  const isValid = await bcrypt.compare(refreshToken, tokenRecord.token);
+  if (!isValid) {
+    throw new UnauthorizedException('Invalid refresh token');
+  }
+
+  // 4️⃣ Revoke/delete old token
+  await this.prisma.refreshToken.delete({ where: { id: tokenRecord.id } });
+
+  // 5️⃣ Generate new tokens
+  const newAccessToken = await this.jwtService.signAsync({
+    userId,
+    userType,
+  });
+
+  const newRefreshToken = await this.generateAndStoreRefreshToken(
+    userId,
+    deviceId,
+    userType,
+  );
+
+  // 6️⃣ Return response
+  return {
+    message: 'Access token refreshed successfully',
+    data: {
+      userId,
+      accessToken: newAccessToken,
+      refreshToken: newRefreshToken,
+    },
+  };
+}
+
+
+
 
 
 
@@ -611,7 +705,7 @@ async adminLogin(email: string, password: string, deviceId: string) {
     }
 
   const accessToken = await this.jwtService.signAsync({ adminId: admin.id, deviceId });
-  const refreshToken = await this.generateAndStoreRefreshToken(admin.id, deviceId);
+  const refreshToken = await this.generateAndStoreRefreshToken(admin.id, deviceId, 'admin');
 
     return {
       ok: true,

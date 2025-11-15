@@ -1,9 +1,17 @@
 import { z } from 'zod';
+import { createZodDto } from 'nestjs-zod';
+
 
 export const agreementSchema = z.object({
-  agreed: z.boolean(),
+  agreed: z
+    .literal(true)
+    .refine((val) => val === true, {
+      message: 'You must agree to the terms and conditions to continue.',
+    }),
   marketingEmail: z.boolean(),
 });
+export class AgreementDto extends createZodDto(agreementSchema) {}
+
 
 
 export const updateProfileSchema = z.object({
@@ -24,6 +32,9 @@ export const updateProfileSchema = z.object({
   plateNumber: z.string().min(3, 'Plate number is required'),
   boardNumber: z.string().min(3, 'Board number is required'),
 });
+export class UpdateProfileDto extends createZodDto(updateProfileSchema) {}
+
+
 
 
 

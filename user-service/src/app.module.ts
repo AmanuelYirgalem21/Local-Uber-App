@@ -4,7 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { PassportModule } from '@nestjs/passport';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
-import { UsersModule } from './users/users.module';
+import { DriversModule } from './drivers/drivers.module';
 import { CleanupTaskService } from './common/utilities/cleanup-task.service';
 import { JwtStrategy } from 'src/common/strategies/jwt.strategy';
 import { ClientsModule, Transport } from '@nestjs/microservices';
@@ -24,7 +24,7 @@ import { AwsCsvService } from './common/utilities/aws-csv.service';
     }),
     ScheduleModule.forRoot(),
     PrismaModule,
-    UsersModule,
+    DriversModule,
     AuthModule,
     RabbitMQModule,
     PassengersModule,

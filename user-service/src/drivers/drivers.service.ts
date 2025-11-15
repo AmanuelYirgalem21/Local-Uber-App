@@ -11,7 +11,7 @@ import { ClientProxy } from '@nestjs/microservices';
 
 
 @Injectable()
-export class UsersService {
+export class DriversService {
   private companyLat: number;
   private companyLng: number;
 
@@ -36,31 +36,32 @@ export class UsersService {
 
 
 
-
 async agreeTerms(driver: any, agreed: boolean, marketingEmail: boolean) {
-    if (!agreed) {
-        return {
-            driverId: driver.id,
-            status: driver.status,
-            marketingEmail: driver.marketingEmail,
-        };
-    }
+  // This will never be false because Zod already validated it
+  // But we keep it as defense in depth
+  if (!agreed) {
+    throw new BadRequestException('You must agree to the terms and conditions to continue.');
+  }
 
-    const updatedDriver = await this.prisma.driverInfo.update({
-        where: { id: driver.id },
-        data: {
-            status: 'agreed',
-            marketingEmail: marketingEmail,
-        },
-    });
+  const updatedDriver = await this.prisma.driverInfo.update({
+    where: { id: driver.id },
+    data: {
+      status: 'agreed',
+      marketingEmail,
+    },
+  });
 
-    return {
-        driverId: updatedDriver.id,
-        status: updatedDriver.status,
+  return {
+    message: 'Terms agreed successfully.',
+    data: {
+      driver: {
+        id: updatedDriver.id,
+        status: updatedDriver.status, 
         marketingEmail: updatedDriver.marketingEmail,
-    };
+      },
+    },
+  };
 }
-
 
 
 
@@ -73,15 +74,9 @@ async agreeTerms(driver: any, agreed: boolean, marketingEmail: boolean) {
 
 
 async cancelRegistration(driverId: string) {
-    await this.prisma.$transaction(async (tx) => {
-        await tx.refreshToken.deleteMany({
-            where: { driverId },
-        });
-        
-        await tx.driverInfo.delete({
-            where: { id: driverId },
-        });
-    });
+  await this.prisma.driverInfo.delete({
+    where: { id: driverId },
+  });
 
   return { message: 'Registration cancelled successfully' };
 }
@@ -93,72 +88,141 @@ async cancelRegistration(driverId: string) {
 
 
 
- async updateProfile(
-    driverId: string,
-    data: z.infer<typeof updateProfileSchema>,
-    files?: { photo?: Express.Multer.File[]; vehiclePhoto?: Express.Multer.File[] },
-  ) {
-    let photoUrl = data.photo || '';
-    let vehiclePhotoUrl = data.vehiclePhoto || '';
+async updateProfile(
+  driverId: string,
+  data: z.infer<typeof updateProfileSchema>,
+  files?: { photo?: Express.Multer.File[]; vehiclePhoto?: Express.Multer.File[] },
+) {
+  let photoUrl = data.photo || '';
+  let vehiclePhotoUrl = data.vehiclePhoto || '';
 
-    if (files?.photo?.[0]) {
-      photoUrl = await this.awsUpload.uploadFile(files.photo[0].path, 'driver-photos');
-    }
-    if (files?.vehiclePhoto?.[0]) {
-      vehiclePhotoUrl = await this.awsUpload.uploadFile(
-        files.vehiclePhoto[0].path,
-        'vehicle-photos',
-      );
-    }
+  if (files?.photo?.[0]) {
+    photoUrl = await this.awsUpload.uploadFile(files.photo[0].path, 'driver-photos');
+  }
+  if (files?.vehiclePhoto?.[0]) {
+    vehiclePhotoUrl = await this.awsUpload.uploadFile(
+      files.vehiclePhoto[0].path,
+      'vehicle-photos',
+    );
+  }
 
-    const vehicle = await this.prisma.vehicleInfo.upsert({
-      where: { driverId },
-      update: {
-        vehiclePhoto: vehiclePhotoUrl,
-        model: data.model,
-        productionYear: data.productionYear,
-        seatCount: data.seatCount,
-        color: data.color,
-        plateNumber: data.plateNumber,
-        boardNumber: data.boardNumber,
-      },
-      create: {
-        driverId,
-        vehiclePhoto: vehiclePhotoUrl,
-        model: data.model,
-        productionYear: data.productionYear,
-        seatCount: data.seatCount,
-        color: data.color,
-        plateNumber: data.plateNumber,
-        boardNumber: data.boardNumber,
-      },
-    });
+  const vehicle = await this.prisma.vehicleInfo.upsert({
+    where: { driverId },
+    update: {
+      vehiclePhoto: vehiclePhotoUrl,
+      model: data.model,
+      productionYear: data.productionYear,
+      seatCount: data.seatCount,
+      color: data.color,
+      plateNumber: data.plateNumber,
+      boardNumber: data.boardNumber,
+    },
+    create: {
+      driverId,
+      vehiclePhoto: vehiclePhotoUrl,
+      model: data.model,
+      productionYear: data.productionYear,
+      seatCount: data.seatCount,
+      color: data.color,
+      plateNumber: data.plateNumber,
+      boardNumber: data.boardNumber,
+    },
+  });
 
-    const updatedDriver = await this.prisma.driverInfo.update({
-      where: { id: driverId },
-      data: {
-        fullName: data.fullName,
-        driverLicenseNumber: data.driverLicenseNumber,
-        photo: photoUrl,
-        status: 'completed',
-      },
-    });
+  const updatedDriver = await this.prisma.driverInfo.update({
+    where: { id: driverId },
+    data: {
+      fullName: data.fullName,
+      driverLicenseNumber: data.driverLicenseNumber,
+      photo: photoUrl,
+      status: 'completed',
+    },
+  });
 
-    return {
+  return {
+    message: 'Profile updated successfully.',
+    data: {
       driver: {
-        driverId: updatedDriver.id,
+        id: updatedDriver.id,
         fullName: updatedDriver.fullName,
         driverLicenseNumber: updatedDriver.driverLicenseNumber,
         status: updatedDriver.status,
+        photo: updatedDriver.photo,
       },
       vehicle,
+    },
+  };
+}
+
+
+
+
+// async activationStatus(driverId: string, status: string, rejectionReason?: string | null) {
+//   if (status === 'rejected') {
+//     return {
+//       id: driverId,
+//       status,
+//       rejectionReason: rejectionReason || null,
+//     };
+//   } else if (status === 'completed') {
+//     return {
+//       id: driverId,
+//       status: 'completed',
+//       message: 'Please wait until the admin reviews your request.',
+//     };
+//   } else {
+//     const activeActivation = await this.prisma.activationCodes.findFirst({
+//       where: { driverId, status: 'active' },
+// });
+//     return {
+//       id: driverId,
+//       status,
+//       channel: activeActivation?.channel,
+//     };
+//   }
+// }
+
+
+async activationStatus(driverId: string, status: string, rejectionReason?: string | null) {
+  if (status === 'rejected') {
+    return {
+      message: 'Your activation request has been rejected.',
+      data: {
+        driver: {
+          id: driverId,
+          status,
+          rejectionReason: rejectionReason || null,
+        },
+      },
+    };
+  } else if (status === 'completed') {
+    return {
+      message: 'Please wait until the admin reviews your request.',
+      data: {
+        driver: {
+          id: driverId,
+          status: 'completed',
+        },
+      },
+    };
+  } else {
+    const activeActivation = await this.prisma.activationCodes.findFirst({
+      where: { driverId, status: 'active' },
+    });
+
+    return {
+      message: 'Activation status retrieved successfully.',
+      data: {
+        driver: {
+          id: driverId,
+          status,
+          channel: activeActivation?.channel,
+
+        },
+      },
     };
   }
-
-
-
-
-
+}
 
 
 

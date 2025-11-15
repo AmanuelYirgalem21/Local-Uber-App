@@ -38,6 +38,83 @@
 
 
 
+// import {
+//   ExceptionFilter,
+//   Catch,
+//   ArgumentsHost,
+//   HttpException,
+//   HttpStatus,
+// } from '@nestjs/common';
+// import { Request, Response } from 'express';
+// import { Prisma } from '@prisma/client';
+
+// @Catch()
+// export class AllExceptionsFilter implements ExceptionFilter {
+//   catch(exception: unknown, host: ArgumentsHost) {
+//     const ctx = host.switchToHttp();
+//     const response = ctx.getResponse<Response>();
+//     const request = ctx.getRequest<Request>();
+
+//     let status =
+//       exception instanceof HttpException
+//         ? exception.getStatus()
+//         : HttpStatus.INTERNAL_SERVER_ERROR;
+
+//     let message: any;
+
+//     // Handle Prisma errors
+//     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+//       switch (exception.code) {
+//         case 'P2002': // Unique constraint failed
+//           status = HttpStatus.CONFLICT;
+//           message = this.parseP2002(exception);
+//           break;
+//         case 'P2025': // Record not found
+//           status = HttpStatus.NOT_FOUND;
+//           message = 'Record not found';
+//           break;
+//         default:
+//           status = HttpStatus.BAD_REQUEST;
+//           message = exception.message;
+//       }
+//     } else if (exception instanceof Prisma.PrismaClientValidationError) {
+//       status = HttpStatus.BAD_REQUEST;
+//       message = exception.message;
+//     } else if (exception instanceof HttpException) {
+//       message = exception.message;
+//     } else if (exception instanceof Error) {
+//       message = exception.message;
+//     } else {
+//       message = 'Internal server error';
+//     }
+
+//     // Environment check
+//     const isProd = process.env.NODE_ENV === 'production';
+
+//     response.status(status).json({
+//       status: 'error',
+//       message: isProd ? this.sanitizeMessage(message) : message,
+//       // optionally include stack only in dev
+//       ...(isProd ? {} : { stack: (exception as any)?.stack }),
+//       path: request.url,
+//       timestamp: new Date().toISOString(),
+//     });
+//   }
+
+//   // Custom parser for duplicate fields
+//   private parseP2002(exception: Prisma.PrismaClientKnownRequestError) {
+//     const target = (exception.meta as any)?.target;
+//     return `Duplicate field value: ${target}. Please use another value.`;
+//   }
+
+//   // Optional: sanitize message for production
+//   private sanitizeMessage(message: string | string[]): string {
+//     if (Array.isArray(message)) return message.join(', ');
+//     return typeof message === 'string' ? message : 'Something went wrong';
+//   }
+// }
+
+
 import {
   ExceptionFilter,
   Catch,
@@ -45,15 +122,14 @@ import {
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
-import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
+import { Request, Response } from 'express';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<Request>();
 
     let status =
       exception instanceof HttpException
@@ -62,14 +138,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     let message: any;
 
-    // Handle Prisma errors
+    // Prisma known errors
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       switch (exception.code) {
-        case 'P2002': // Unique constraint failed
+        case 'P2002':
           status = HttpStatus.CONFLICT;
           message = this.parseP2002(exception);
           break;
-        case 'P2025': // Record not found
+        case 'P2025':
           status = HttpStatus.NOT_FOUND;
           message = 'Record not found';
           break;
@@ -77,38 +153,49 @@ export class AllExceptionsFilter implements ExceptionFilter {
           status = HttpStatus.BAD_REQUEST;
           message = exception.message;
       }
-    } else if (exception instanceof Prisma.PrismaClientValidationError) {
+    }
+    // Prisma validation
+    else if (exception instanceof Prisma.PrismaClientValidationError) {
       status = HttpStatus.BAD_REQUEST;
       message = exception.message;
-    } else if (exception instanceof HttpException) {
+    }
+    // Nest HttpException
+    else if (exception instanceof HttpException) {
       message = exception.message;
-    } else if (exception instanceof Error) {
+    }
+    // Normal JS Error
+    else if (exception instanceof Error) {
       message = exception.message;
-    } else {
+    }
+    // Unknown error
+    else {
       message = 'Internal server error';
     }
 
-    // Environment check
     const isProd = process.env.NODE_ENV === 'production';
 
-    response.status(status).json({
+    // PRODUCTION => only return minimal info
+    if (isProd) {
+      return response.status(status).json({
+        status: 'error',
+        message: this.sanitizeMessage(message),
+      });
+    }
+
+    // DEVELOPMENT => return full info
+    return response.status(status).json({
       status: 'error',
-      message: isProd ? this.sanitizeMessage(message) : message,
-      // optionally include stack only in dev
-      ...(isProd ? {} : { stack: (exception as any)?.stack }),
-      path: request.url,
-      timestamp: new Date().toISOString(),
+      message,
+      stack: (exception as any)?.stack,
     });
   }
 
-  // Custom parser for duplicate fields
   private parseP2002(exception: Prisma.PrismaClientKnownRequestError) {
     const target = (exception.meta as any)?.target;
     return `Duplicate field value: ${target}. Please use another value.`;
   }
 
-  // Optional: sanitize message for production
-  private sanitizeMessage(message: string | string[]): string {
+  private sanitizeMessage(message: any): string {
     if (Array.isArray(message)) return message.join(', ');
     return typeof message === 'string' ? message : 'Something went wrong';
   }

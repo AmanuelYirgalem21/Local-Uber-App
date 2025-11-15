@@ -18,7 +18,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
-    console.log(payload);
     const driver = await this.prisma.driverInfo.findUnique({
       where: { id: payload.driverId },
     });
@@ -30,6 +29,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     return {
       ...driver,
       deviceId: payload.deviceId,
+      
   };
 
   }

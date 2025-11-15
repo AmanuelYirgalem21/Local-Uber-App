@@ -1,5 +1,5 @@
 import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query, Post, Param, NotFoundException,  UseInterceptors, UploadedFiles } from '@nestjs/common';
-import { UsersService } from './users.service';
+import { DriversService } from './drivers.service';
 import { agreementSchema, updateProfileSchema, toggleStateSchema } from './schemas/driver-profile-schema';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
 import { z } from 'zod';
@@ -8,25 +8,34 @@ import { StatusGuard } from 'src/common/guards/status.guard';
 import { Status } from 'src/common/decorators/status.decorator';
 import { MessagePattern, EventPattern, Payload } from '@nestjs/microservices';
 import { FileUploadInterceptor } from 'src/common/interceptors/file-upload.interceptor';
+import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiConsumes } from '@nestjs/swagger';
+import { ApiSuccessResponse } from 'src/common/swagger/decorators/api-success-response.decorator';
+import { ApiErrorResponse } from 'src/common/swagger/decorators/api-error-response.decorator';
+import { AgreeTermsDataDto, UpdateProfileDataDto, RejectedResponseDataDto, PendingReviewResponseDataDto, UnderReviewResponseDataDto } from './responses/drivers-response';
+import { AgreementDto, UpdateProfileDto } from './schemas/driver-profile-schema';
 
 
-@Controller('users')
-export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
 
-
-
+@Controller('drivers')
+export class DriversController {
+  constructor(private readonly driversService: DriversService) {}
 
 
 
   @Patch('agreement')
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('initialized')
+  @ApiOperation({ summary: 'Accept terms & conditions' })
+  @ApiBody({ type: AgreementDto })
+  @ApiSuccessResponse('Terms agreed successfully.', AgreeTermsDataDto)
+  @ApiErrorResponse(400, 'You must agree to the terms and conditions to continue.')
+  @ApiErrorResponse(401, 'Unauthorized')
+  @ApiErrorResponse(403, 'Only drivers in initialized state can accept terms')
   async agree(
-    @Request() request, 
+    @Request() request,
     @Body(new ZodValidationPipe(agreementSchema)) body: z.infer<typeof agreementSchema>,
   ) {
-    return this.usersService.agreeTerms(request.user, body.agreed, body.marketingEmail);
+    return this.driversService.agreeTerms(request.user, body.agreed, body.marketingEmail);
   }
 
 
@@ -34,14 +43,18 @@ export class UsersController {
 
 
 
-
-  @Delete('cancel')
+  @Delete('cancel-registration')
   @UseGuards(JwtAuthGuard)
-  @Status('agreed') 
-  async cancelRegistration(@Request() request) {
-    const driverId = request.user.id;
-    return this.usersService.cancelRegistration(driverId);
+  @Status('agreed')
+  @ApiOperation({ summary: 'Permanently cancel driver registration' })
+  @ApiSuccessResponse('Registration cancelled successfully') 
+  @ApiErrorResponse(401, 'Unauthorized')
+  @ApiErrorResponse(403, 'Forbidden - only agreed drivers can cancel')
+  @ApiErrorResponse(404, 'Driver not found')
+  async cancelRegistration(@Request() req) {
+    return this.driversService.cancelRegistration(req.user.driverId);
   }
+
 
 
 
@@ -51,6 +64,20 @@ export class UsersController {
   @UseGuards(JwtAuthGuard, StatusGuard)
   @Status('agreed', 'completed')
   @UseInterceptors(FileUploadInterceptor(['photo', 'vehiclePhoto']))
+  @ApiOperation({ summary: 'Complete driver profile (personal + vehicle info)' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    description: 'Profile update with optional file uploads',
+    type: UpdateProfileDto,
+  })
+  @ApiSuccessResponse('Profile updated successfully', UpdateProfileDataDto)
+  @ApiErrorResponse(400, 'Validation failed')
+  @ApiErrorResponse(401, 'Unauthorized')
+  @ApiErrorResponse(403, 'Only drivers in agreed or completed status can update profile')
+  @ApiErrorResponse(404, 'Driver not found')           
+  @ApiErrorResponse(413, 'File too large')
+  @ApiErrorResponse(415, 'Unsupported file type')
+  @ApiErrorResponse(500, 'Failed to upload file to S3')
   async updateProfile(
     @Request() request,
     @Body(new ZodValidationPipe(updateProfileSchema))
@@ -62,10 +89,38 @@ export class UsersController {
     },
   ) {
     const driverId = request.user.id;
-    return this.usersService.updateProfile(driverId, body, files);
+    return this.driversService.updateProfile(driverId, body, files);
   }
 
 
+
+
+
+
+  // @Get('activation-status')
+  // @UseGuards(JwtAuthGuard, StatusGuard)
+  // @Status('rejected', 'approved', 'completed') 
+  // async activationStatus(
+  //   @Request() request: any) {
+  //   const { id, status, rejectionReason } = request.user;
+  //   return this.driversService.activationStatus(id, status, rejectionReason);
+  // }
+
+
+  @Get('activation-status')
+  @UseGuards(JwtAuthGuard, StatusGuard)
+  @Status('rejected', 'approved', 'completed')
+  @ApiOperation({ summary: 'Get current activation/approval status' })
+  @ApiSuccessResponse('Your activation request has been rejected.', RejectedResponseDataDto)
+  @ApiSuccessResponse('Please wait until the admin reviews your request.', PendingReviewResponseDataDto)
+  @ApiSuccessResponse('Activation status retrieved successfully.', UnderReviewResponseDataDto)
+  @ApiErrorResponse(401, 'Unauthorized')
+  @ApiErrorResponse(403, 'Forbidden - invalid driver status')
+  async activationStatus(@Request() request: any) {
+    const { id, status, rejectionReason } = request.user;
+    return this.driversService.activationStatus(id, status, rejectionReason);
+  }
+  
 
 
 
@@ -78,7 +133,7 @@ export class UsersController {
     (@Request() request,
     @Body() body,
 ) {
-    return this.usersService.getPassengerInfo(body.phoneNumber);
+    return this.driversService.getPassengerInfo(body.phoneNumber);
   }
 
 
@@ -94,7 +149,7 @@ export class UsersController {
     body: z.infer<typeof toggleStateSchema>,
   ) {
     const { state, currentLocation } = body;
-    return this.usersService.toggleDriverState(request.user, state, currentLocation);
+    return this.driversService.toggleDriverState(request.user, state, currentLocation);
   }
 
 
@@ -102,7 +157,7 @@ export class UsersController {
 
   @EventPattern('passenger.ensureExists')
   async handleEnsurePassenger(@Payload() payload: { phoneNumber: string }) {
-    await this.usersService.ensurePassengerExists(payload.phoneNumber);
+    await this.driversService.ensurePassengerExists(payload.phoneNumber);
   }
 
 
@@ -115,7 +170,7 @@ export class UsersController {
   @MessagePattern('get-driver-info')
   async handleGetDriverInfo(payload: any) {
     const { driverId } = payload;
-    return this.usersService.getDriverInfo(driverId);
+    return this.driversService.getDriverInfo(driverId);
   }
 
 
@@ -127,7 +182,7 @@ export class UsersController {
   @Status('active')
   async submitFeedback(@Request() request, @Body() body) {
     const driverId = request.user.id;
-    return this.usersService.submitFeedback(driverId, body.feedback);
+    return this.driversService.submitFeedback(driverId, body.feedback);
   }
 
 
@@ -139,7 +194,7 @@ export class UsersController {
   @Status('active')
   async deleteDriver(@Request() request) {
     const driverId = request.user.id;
-    return this.usersService.deleteDriver(driverId);
+    return this.driversService.deleteDriver(driverId);
   }
 
 
@@ -158,7 +213,7 @@ export class UsersController {
     @UploadedFiles()
     files: { photo?: Express.Multer.File[]; vehiclePhoto?: Express.Multer.File[] },
   ) {
-    return this.usersService.requestProfileUpdate(request.user, body, files);
+    return this.driversService.requestProfileUpdate(request.user, body, files);
   }
 
 
@@ -173,7 +228,7 @@ async getOnlineDrivers(
   @Query('lat') lat?: string,   // optional latitude
   @Query('lng') lng?: string,   // optional longitude
 ) {
-  return this.usersService.getOnlineDrivers({
+  return this.driversService.getOnlineDrivers({
     name,
     phoneNumber,
     page,
@@ -198,7 +253,7 @@ async getDriversAdmin(
   @Query('page') page?: number,
   @Query('limit') limit?: number,
 ) {
-  return this.usersService.getActiveDrivers({
+  return this.driversService.getActiveDrivers({
     name,
     phoneNumber,
     status,
@@ -221,14 +276,14 @@ async exportDrivers(
   @Query('startDate') startDate?: string,
   @Query('endDate') endDate?: string,
 ) {
-  return this.usersService.exportActiveDriversToCsv({ startDate, endDate });
+  return this.driversService.exportActiveDriversToCsv({ startDate, endDate });
 }
 
 
 ////////////
   @Get('admin/:driverId')
   async getDriverDetails(@Param('driverId') driverId: string) {
-    return this.usersService.getDriverDetails(driverId);
+    return this.driversService.getDriverDetails(driverId);
   }
 
 
@@ -236,7 +291,7 @@ async exportDrivers(
 
   @Get('profile-pending/:driverId')
   async getDriverProfilePending(@Param('driverId') driverId: string) {
-    const result = await this.usersService.getDriverProfilePending(driverId);
+    const result = await this.driversService.getDriverProfilePending(driverId);
     if (!result) throw new NotFoundException('No pending driver profile update found.');
     return result;
   }
@@ -246,7 +301,7 @@ async exportDrivers(
 
     @Get('vehicle-pending/:driverId')
   async getVehicleProfilePending(@Param('driverId') driverId: string) {
-    const result = await this.usersService.getVehicleProfilePending(driverId);
+    const result = await this.driversService.getVehicleProfilePending(driverId);
     if (!result) throw new NotFoundException('No pending vehicle update found.');
     return result;
   }
@@ -258,7 +313,7 @@ async exportDrivers(
 
   @Patch('approve-profile-request/:driverId')
   async approveDriverProfile(@Param('driverId') driverId: string) {
-    return this.usersService.approveDriverProfile(driverId);
+    return this.driversService.approveDriverProfile(driverId);
   }
 
 
@@ -272,7 +327,7 @@ async exportDrivers(
     @Param('driverId') driverId: string,
     @Body('rejectionReason') rejectionReason: string,
   ) {
-    return this.usersService.rejectDriverProfile(driverId, rejectionReason);
+    return this.driversService.rejectDriverProfile(driverId, rejectionReason);
   }
 
 
@@ -283,7 +338,7 @@ async exportDrivers(
 
   @Patch('approve-vehicle-request/:driverId')
   async approveVehicleProfile(@Param('driverId') driverId: string) {
-    return this.usersService.approveVehicleProfile(driverId);
+    return this.driversService.approveVehicleProfile(driverId);
   }
 
 
@@ -297,7 +352,7 @@ async exportDrivers(
     @Param('driverId') driverId: string,
     @Body('rejectionReason') rejectionReason: string,
   ) {
-    return this.usersService.rejectVehicleProfile(driverId, rejectionReason);
+    return this.driversService.rejectVehicleProfile(driverId, rejectionReason);
   }
 
 
@@ -319,7 +374,7 @@ async exportDrivers(
     @Request() req,
   ) {
     // req.files will have all uploaded files
-    return this.usersService.uploadDriverDocuments(driverId, req.files);
+    return this.driversService.uploadDriverDocuments(driverId, req.files);
   }
 
 
@@ -331,7 +386,7 @@ async exportDrivers(
     @Query('page') page = '1',
     @Query('limit') limit = '10',
   ) {
-    return this.usersService.getDriverCredits(driverId, Number(page), Number(limit));
+    return this.driversService.getDriverCredits(driverId, Number(page), Number(limit));
   }
 
 
@@ -347,7 +402,7 @@ async exportDrivers(
     @UploadedFiles() files: { attachment?: Express.Multer.File[] },
   ) {
     const attachment = files?.attachment?.[0];
-    return this.usersService.topUpCredit(driverId, +amount, recipientAccount, attachment);
+    return this.driversService.topUpCredit(driverId, +amount, recipientAccount, attachment);
   }
 
 
@@ -357,7 +412,7 @@ async exportDrivers(
     @Query('page') page = '1',
     @Query('limit') limit = '10',
   ) {
-    return this.usersService.getDriverPenalties(driverId, Number(page), Number(limit));
+    return this.driversService.getDriverPenalties(driverId, Number(page), Number(limit));
   }
 
   @Post('penalize/:driverId')
@@ -371,7 +426,7 @@ async exportDrivers(
       endAt?: Date;
     },
   ) {
-    return this.usersService.createPenalty(driverId, body);
+    return this.driversService.createPenalty(driverId, body);
   }
 
 
@@ -384,7 +439,7 @@ async exportDrivers(
     @Query('page') page = '1',
     @Query('limit') limit = '10',
   ) {
-    return this.usersService.getPendingDrivers({
+    return this.driversService.getPendingDrivers({
       status,
       productionYear: productionYear ? Number(productionYear) : undefined,
       seatCount: seatCount ? Number(seatCount) : undefined,
@@ -397,7 +452,7 @@ async exportDrivers(
 
 @Patch('reverse-rejection/:id')
 async reverseDriverRejection(@Param('id') driverId: string) {
-  return this.usersService.reverseDriverRejection(driverId);
+  return this.driversService.reverseDriverRejection(driverId);
 }
 
 
@@ -410,7 +465,7 @@ async exportPendingDrivers(
   @Query('startDate') startDate?: string,
   @Query('endDate') endDate?: string,
 ) {
-  return this.usersService.exportPendingDriversToCsv({ status, startDate, endDate });
+  return this.driversService.exportPendingDriversToCsv({ status, startDate, endDate });
 }
 
 
@@ -424,7 +479,7 @@ async getInactiveDrivers(
   @Query('page') page = '1',
   @Query('limit') limit = '10',
 ) {
-  return this.usersService.getInactiveDrivers({
+  return this.driversService.getInactiveDrivers({
     status,
     productionYear: productionYear ? Number(productionYear) : undefined,
     seatCount: seatCount ? Number(seatCount) : undefined,
@@ -442,7 +497,7 @@ async exportInactiveDrivers(
   @Query('startDate') startDate?: string,
   @Query('endDate') endDate?: string,
 ) {
-  return this.usersService.exportInactiveDriversToCsv({ status, startDate, endDate });
+  return this.driversService.exportInactiveDriversToCsv({ status, startDate, endDate });
 }
 
 
@@ -450,12 +505,12 @@ async exportInactiveDrivers(
 
 @Patch('restore-driver/:driverId')
 async restoreDriver(@Param('driverId') driverId: string) {
-  return this.usersService.restoreDriver(driverId);
+  return this.driversService.restoreDriver(driverId);
 }
 
   // @Get('send-hi')
   // async sendHi() {
-  //   return this.usersService.sendHiToTripService();
+  //   return this.driversService.sendHiToTripService();
   // }
 
 

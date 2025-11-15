@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException  } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { v4 as uuidv4 } from 'uuid';
@@ -14,10 +14,10 @@ export class AwsUploadService {
     const accessKeyId = this.config.get<string>('AWS_ACCESS_KEY');
     const secretAccessKey = this.config.get<string>('AWS_SECRET_KEY');
     const bucketName = this.config.get<string>('AWS_BUCKET_NAME');
-
+    
+    
     if (!region || !accessKeyId || !secretAccessKey || !bucketName) {
-      throw new Error('AWS credentials or bucket name are missing in .env');
-    }
+      throw new InternalServerErrorException( 'AWS credentials or bucket name are missing in .env',);}
 
     this.s3 = new S3Client({
       region,

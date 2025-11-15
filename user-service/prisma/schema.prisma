@@ -71,6 +71,11 @@ enum FeedbackStatus {
   unread
 }
 
+enum userType {
+  driver
+  admin
+}
+
 
 
 model VerificationCodes {
@@ -113,10 +118,9 @@ model DriverInfo {
 
   profilePending       DriverProfilePending?
   vehiclePending       VehicleInfoPending?
-  documents            DriverDocuments?  // relation
-  credits              Credit[]   // 🟢 renamed relation
-  penalties            Penalty[]
-
+  documents            DriverDocuments?  
+  credits              Credit[]   
+  penalties            Penalty?
 
 }
 
@@ -154,7 +158,7 @@ model DriverDocuments {
 
 model Penalty {
   id          String       @id @default(uuid())
-  driverId    String
+  driverId    String        @unique
   title       String        @db.Text
   type        PenaltyType
   description String        @db.Text
@@ -162,7 +166,6 @@ model Penalty {
   endAt       DateTime?
   createdAt   DateTime      @default(now())
 
-  // Relation to DriverInfo
   driver      DriverInfo    @relation(fields: [driverId], references: [id])
 }
 
@@ -208,20 +211,21 @@ model VehicleInfo {
 
 
 
-
-
 model RefreshToken {
-  id         String       @id @default(uuid())
-  driverId   String
+  id         String     @id @default(uuid())
+  userType   userType
+  driverId   String?
+  adminId    String?
   deviceId   String
-  token      String       @unique
+  token      String     @unique
   expiresAt  DateTime
-  revoked    Boolean      @default(false)
+  revoked    Boolean    @default(false)
 
-
-  driver     DriverInfo   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  driver     DriverInfo? @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  admin      AdminProfile?  @relation(fields: [adminId],  references: [id], onDelete: Cascade)
 
   @@unique([driverId, deviceId])
+  @@unique([adminId, deviceId])
 }
 
 
@@ -327,7 +331,7 @@ model AdminProfile {
   deletedAt   DateTime?
   createdAt   DateTime?
 
-
+  refreshTokens RefreshToken[]
   passwordResetToken AdminPasswordResetToken ?
 
 }
