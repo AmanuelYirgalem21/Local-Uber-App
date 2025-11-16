@@ -1,6 +1,6 @@
 import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query, Post, Param, NotFoundException,  UseInterceptors, UploadedFiles } from '@nestjs/common';
 import { DriversService } from './drivers.service';
-import { agreementSchema, updateProfileSchema, toggleStateSchema } from './schemas/driver-profile-schema';
+import { agreementSchema, updateProfileSchema, toggleStateSchema, activateCodeSchema, passengerPhoneNumberSchema } from './schemas/driver-profile-schema';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
 import { z } from 'zod';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
@@ -11,8 +11,17 @@ import { FileUploadInterceptor } from 'src/common/interceptors/file-upload.inter
 import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiConsumes } from '@nestjs/swagger';
 import { ApiSuccessResponse } from 'src/common/swagger/decorators/api-success-response.decorator';
 import { ApiErrorResponse } from 'src/common/swagger/decorators/api-error-response.decorator';
-import { AgreeTermsDataDto, UpdateProfileDataDto, RejectedResponseDataDto, PendingReviewResponseDataDto, UnderReviewResponseDataDto } from './responses/drivers-response';
-import { AgreementDto, UpdateProfileDto } from './schemas/driver-profile-schema';
+import { AgreeTermsDataDto, 
+  UpdateProfileDataDto, 
+  RejectedResponseDataDto, 
+  PendingReviewResponseDataDto, 
+  UnderReviewResponseDataDto, 
+  ActivateResponseDataDto, 
+  PassengerRetrievedDataDto, 
+  PassengerCreatedDataDto,
+  ToggleStateBasicResponseDto,
+  ToggleStateSwitchedDataDto, } from './responses/drivers-response';
+import { AgreementDto, UpdateProfileDto, ActivateCodeDto, PassengerPhoneNumberDto, toggleStateSchemaDto } from './schemas/driver-profile-schema';
 
 
 
@@ -97,14 +106,6 @@ export class DriversController {
 
 
 
-  // @Get('activation-status')
-  // @UseGuards(JwtAuthGuard, StatusGuard)
-  // @Status('rejected', 'approved', 'completed') 
-  // async activationStatus(
-  //   @Request() request: any) {
-  //   const { id, status, rejectionReason } = request.user;
-  //   return this.driversService.activationStatus(id, status, rejectionReason);
-  // }
 
 
   @Get('activation-status')
@@ -120,37 +121,117 @@ export class DriversController {
     const { id, status, rejectionReason } = request.user;
     return this.driversService.activationStatus(id, status, rejectionReason);
   }
-  
 
 
 
 
 
 
-  @Post('passenger-info')
-  @UseGuards(JwtAuthGuard)
-  async getPassengerInfo
-    (@Request() request,
-    @Body() body,
+
+
+@Patch('activate')
+@UseGuards(JwtAuthGuard, StatusGuard)
+@Status('approved')
+@ApiOperation({ summary: 'Activate driver account using 8-digit code'})
+@ApiBody({
+  description: '8-digit activation code',
+  type: ActivateCodeDto
+})
+@ApiSuccessResponse('Driver activated successfully.', ActivateResponseDataDto)
+@ApiErrorResponse(400, 'Code must be exactly 8 digits')
+@ApiErrorResponse(401, 'Unauthorized / Invalid or expired activation code')
+@ApiErrorResponse(403, 'Only drivers in approved status can activate')
+@ApiErrorResponse(404, 'No valid activation code found')
+async activate(
+  @Request() request: any,
+  @Body(new ZodValidationPipe(activateCodeSchema)) body: z.infer<typeof activateCodeSchema>,
 ) {
-    return this.driversService.getPassengerInfo(body.phoneNumber);
-  }
+  return this.driversService.activate(request.user, body.code);
+}
+  
+
+
+
+
+
+
+
+//   @Post('passenger-info')
+//   @UseGuards(JwtAuthGuard, StatusGuard)
+//   @Status('active')
+//   async getPassengerInfo(
+//     @Request() request,
+//     @Body(new ZodValidationPipe(passengerPhoneNumberSchema)) body: z.infer<typeof passengerPhoneNumberSchema>,
+// ) {
+//     return this.driversService.getPassengerInfo(body.phoneNumber);
+//   }
+
+
+
+
+
+
+
+@Post('passenger-info')
+@UseGuards(JwtAuthGuard, StatusGuard)
+@Status('active')
+@ApiOperation({ 
+  summary: 'Get or create passenger by phone number',
+  description: 'If the passenger exists → returns full info. If not → creates and returns basic info.',
+})
+@ApiBody({ 
+  type: PassengerPhoneNumberDto,
+  description: 'Phone number must be in Ethiopian format: +251 followed by 9 digits',
+})
+@ApiSuccessResponse('Passenger created successfully.', PassengerCreatedDataDto)
+@ApiSuccessResponse('Passenger retrieved successfully.', PassengerRetrievedDataDto)
+@ApiErrorResponse(400, 'Invalid phone number format. Use +2519XXXXXXXX')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Only active drivers can access this endpoint')
+
+async getPassengerInfo(
+  @Request() request,
+  @Body(new ZodValidationPipe(passengerPhoneNumberSchema)) 
+  body: z.infer<typeof passengerPhoneNumberSchema>,
+) {
+  return this.driversService.getPassengerInfo(body.phoneNumber);
+}
 
 
   
 
 
-  @Patch('state')
-  @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('active')
-  async toggleState(
-    @Request() request: any,
-    @Body(new ZodValidationPipe(toggleStateSchema)) 
-    body: z.infer<typeof toggleStateSchema>,
-  ) {
-    const { state, currentLocation } = body;
-    return this.driversService.toggleDriverState(request.user, state, currentLocation);
-  }
+
+
+
+@Patch('toggle-state')
+@UseGuards(JwtAuthGuard, StatusGuard)
+@Status('active')
+@ApiOperation({ summary: 'Toggle driver online/offline state'})
+@ApiBody({ type: toggleStateSchemaDto })
+@ApiSuccessResponse('You are already online', ToggleStateBasicResponseDto)
+@ApiSuccessResponse('Device is now online', ToggleStateBasicResponseDto)
+@ApiSuccessResponse('Device is now offline', ToggleStateBasicResponseDto)
+@ApiSuccessResponse('Device is already offline', ToggleStateBasicResponseDto)
+@ApiSuccessResponse(
+  'Device switched online and previous online device set offline',
+  ToggleStateSwitchedDataDto,
+)
+@ApiErrorResponse(400, "You can't go online. Another device has an active trip")
+@ApiErrorResponse(400, "You can't go offline while in an active trip")
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Only active drivers can toggle state')
+@ApiErrorResponse(404, 'Driver device not found')
+
+async toggleState(
+  @Request() request: any,
+  @Body(new ZodValidationPipe(toggleStateSchema))
+  body: z.infer<typeof toggleStateSchema>,
+) {
+  const { state, currentLocation } = body;
+  return this.driversService.toggleDriverState(request.user, state, currentLocation);
+}
+  
 
 
 

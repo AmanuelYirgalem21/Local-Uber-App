@@ -6,7 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import dayjs from 'dayjs';
 import { AwsCsvService } from 'src/common/utilities/aws-csv.service';
-import { driverActivatedSchema, driverStateChangeSchema, checkDriverTripSchema } from './schemas/driver-schema';
+import { driverActivatedSchema, driverStateChangeSchema, checkDriverTripSchema } from './schemas/trip-schema';
 import { z } from 'zod';
 
 
@@ -236,8 +236,7 @@ async startTrip(
   driver: any,
   passengerPhoneNumber: string,
   pickupLocation: string,
-  pickupAt: Date,
-  dropoffLocation: string,
+  dropoffLocation?: string,
 ) {
   const { id: driverId, deviceId } = driver;
 
@@ -247,7 +246,7 @@ async startTrip(
       driverId,
       passengerPhoneNumber,
       pickupLocation,
-      pickupAt,
+      pickupAt: new Date(),
       dropoffLocation,
       status: 'inRoute',
     },
@@ -256,7 +255,10 @@ async startTrip(
   // 2️⃣ Tell user service to create passenger if not exists
   this.userClient.emit('passenger.ensureExists', { phoneNumber: passengerPhoneNumber });
 
-  return trip;
+  return {
+    message: 'Trip started successfully.',
+    data: trip, 
+  };
 }
 
 
@@ -625,8 +627,8 @@ async getTripHistoryAdmin(params: {
 
 
 
- async exportTripHistoryToCSV(params: { startDate: string; endDate: string }) {
-    const { startDate, endDate } = params;
+ async exportTripHistoryToCSV(query: { startDate: Date; endDate: Date }) {
+    const { startDate, endDate } = query;
 
     const trips = await this.prisma.$queryRawUnsafe<any>(`
       SELECT
@@ -668,57 +670,6 @@ async getTripHistoryAdmin(params: {
 
 
 
-
-
-//   async getOnlineDrivers(params: {
-//   name?: string;
-//   phoneNumber?: string;
-//   page?: number;
-//   limit?: number;
-// }) {
-//   const { name, phoneNumber, page = 1, limit = 10 } = params;
-//   const offset = (page - 1) * limit;
-
-//   // ✅ Inline query generator
-//   const filters: string[] = [`dc.state = 'online'`];
-//   if (name) filters.push(`dc."fullName" ILIKE '${name}%'`);
-//   if (phoneNumber) filters.push(`dc."phoneNumber" ILIKE '${phoneNumber}%'`);
-//   const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
-
-//   const sql = `
-//     SELECT 
-//       dc.id,
-//       dc."driverId",
-//       dc."fullName",
-//       dc."phoneNumber",
-//       dc."photo",
-//       haversine_distance(
-//           ${this.companyLat},
-//           ${this.companyLng},
-//           (dc."lastLocation"->>'lat')::float,
-//           (dc."lastLocation"->>'lng')::float
-//       ) AS distance
-//     FROM "DriverCopy" dc
-//     ${whereClause}
-//     ORDER BY distance ASC
-//     LIMIT ${limit} OFFSET ${offset};
-//   `;
-
-//   const drivers = await this.prisma.$queryRawUnsafe(sql);
-
-//   // total count for pagination
-//   let countQuery = `SELECT COUNT(*) FROM "DriverCopy" dc WHERE dc.state = 'online'`;
-//   if (name) countQuery += ` AND dc."fullName" ILIKE '${name}%'`;
-//   if (phoneNumber) countQuery += ` AND dc."phoneNumber" ILIKE '${phoneNumber}%'`;
-
-//   const totalResult = await this.prisma.$queryRawUnsafe<{ count: string }[]>(countQuery);
-//   const total = parseInt(totalResult[0]?.count || '0', 10);
-
-//   return {
-//     total,
-//     drivers,
-//   };
-// }
 
 async getDriverTrips(driverId: string, page = 1, limit = 10) {
     // ✅ Check if driver exists in DriverCopy table

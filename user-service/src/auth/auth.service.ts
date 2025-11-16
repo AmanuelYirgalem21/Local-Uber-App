@@ -350,16 +350,13 @@ async refreshAccessToken(refreshToken: string, deviceId: string) {
     throw new UnauthorizedException('Invalid refresh token');
   }
 
-  // 3️⃣ Validate token hash
   const isValid = await bcrypt.compare(refreshToken, tokenRecord.token);
   if (!isValid) {
     throw new UnauthorizedException('Invalid refresh token');
   }
 
-  // 4️⃣ Revoke/delete old token
   await this.prisma.refreshToken.delete({ where: { id: tokenRecord.id } });
 
-  // 5️⃣ Generate new tokens
   const newAccessToken = await this.jwtService.signAsync({
     userId,
     userType,
@@ -371,7 +368,6 @@ async refreshAccessToken(refreshToken: string, deviceId: string) {
     userType,
   );
 
-  // 6️⃣ Return response
   return {
     message: 'Access token refreshed successfully',
     data: {
@@ -616,69 +612,6 @@ async rejectDriverRequest(driverId: string, rejectionReason: string) {
     rejectionReason: updatedDriver.rejectionReason,
   };
 }
-
-
-
-
-
-
-async activate (driverInfo:any, code:string){
-
-
-  const existingActive = await this.prisma.activationCodes.findFirst({
-    where: {
-      driverId : driverInfo.id,
-      expiresAt: { gt: new Date() }, 
-      status: 'active',               
-  },
-});
-
-  if (!existingActive) {
-    return { ok: false, message: 'No valid activation code found for this user.' };
-  }
-  
-  if (existingActive.code !== code) {
-    return { ok: false, message: 'Invalid activation code.' };
-  }
-  
-  await this.prisma.activationCodes.update({
-    where: { id: existingActive.id },
-    data: { status: 'used' },
-  });
-  
-  const driver = await this.prisma.driverInfo.update({
-    where: { id: driverInfo.id },
-    data: { status: 'active' },
-  });
-  
-  const driverDevice = await this.prisma.driverDevice.findUnique({
-    where: {
-      driverId_deviceId: {
-        driverId: driverInfo.id,
-        deviceId: driverInfo.deviceId,
-      },
-    },
-  });
-
-  if (!driverDevice) {
-  throw new Error('Driver device not found');
-}
-  
-  const payload = {
-    driverId: driverInfo.id,
-    deviceId: driverDevice.deviceId,
-    fullName: driverInfo.fullName,
-    phoneNumber: driverInfo.phoneNumber,
-    photo: driverInfo.photo,
-    status: driver.status,
-    state: driverDevice?.state,
-  };
-  
-  this.tripClient.emit('driver.activated', payload);
-  
-  return driver;  
-}
-
 
 
 

@@ -36,6 +36,23 @@ export class UpdateProfileDto extends createZodDto(updateProfileSchema) {}
 
 
 
+export const activateCodeSchema = z.object({
+  code: z
+    .string()
+    .regex(/^\d{8}$/, 'Code must be exactly 8 digits'),
+});
+export class ActivateCodeDto extends createZodDto(activateCodeSchema) {}
+
+
+
+export const passengerPhoneNumberSchema = z.object({
+  phoneNumber: z
+    .string()
+    .regex(/^\+251\d{9}$/, 'Invalid phone number format. Use +2519XXXXXXXX'),
+});
+export class PassengerPhoneNumberDto extends createZodDto(passengerPhoneNumberSchema) {}
+
+
 
 
 export const toggleStateSchema = z.object({
@@ -45,3 +62,4 @@ export const toggleStateSchema = z.object({
     lng: z.number().min(-180).max(180, 'Invalid longitude'),
   }),
 });
+export class toggleStateSchemaDto extends createZodDto(toggleStateSchema) {}

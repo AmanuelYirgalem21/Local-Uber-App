@@ -107,7 +107,6 @@ model DriverInfo {
   balance              Decimal       @default(0)
   approvedAt           DateTime?
   totalEarning         Decimal       @default(0)   
-  deviceToken          String[]
 
 
   refreshTokens RefreshToken[]
@@ -175,6 +174,7 @@ model DriverDevice {
   driverId              String
   deviceId              String
   state                 DeviceState   @default(offline)
+  fcmToken              String?
   currentLocation       Json?     
 
 

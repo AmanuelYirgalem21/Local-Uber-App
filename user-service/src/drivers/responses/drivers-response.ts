@@ -140,3 +140,160 @@ export class UnderReviewResponseDataDto {
   @ApiProperty({ type: UnderReviewDriverDto })
   driver: UnderReviewDriverDto;
 }
+
+
+
+
+
+
+
+
+class ActivatedDriverDto {
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  id: string;
+
+  @ApiProperty({ example: '+966501234567' })
+  phoneNumber: string;
+
+  @ApiProperty({ example: 'Ahmed Mohamed' })
+  fullName: string;
+
+  @ApiPropertyOptional({ example: 'DL-987654' })
+  driverLicenseNumber?: string | null;
+
+  @ApiPropertyOptional({ example: '+966501112233' })
+  emergencyPhoneNumber?: string | null;
+
+  @ApiPropertyOptional({ example: 'https://s3.amazonaws.com/driver-photos/abc123.jpg' })
+  photo?: string | null;
+
+  // Fixed literal — this endpoint ONLY returns 'active'
+  @ApiProperty({
+    example: 'active',
+    description: 'Driver is now fully activated and ready to receive trips',
+  })
+  status: 'active';
+
+  @ApiProperty({ example: true })
+  marketingEmail: boolean;
+
+  @ApiProperty({ example: 0 })
+  balance: number;
+
+  @ApiProperty({ example: 0 })
+  totalEarning: number;
+
+  @ApiProperty({ example: '2025-04-01T10:00:00.000Z' })
+  createdAt: Date;
+
+  @ApiProperty({ example: '2025-04-05T14:30:00.000Z' })
+  updatedAt: Date;
+
+  @ApiProperty({ example: '2025-04-03T09:15:00.000Z' })
+  approvedAt: Date;
+}
+
+export class ActivateResponseDataDto {
+  @ApiProperty({ type: ActivatedDriverDto })
+  driver: ActivatedDriverDto;
+
+  @ApiProperty({
+    enum: ['online', 'offline'] as const,
+    example: 'offline',
+    description: 'Real-time state of the device that performed activation',
+  })
+  deviceState: 'online' | 'offline';
+}
+
+
+
+
+
+
+
+
+class PassengerBasicDto {
+  @ApiProperty({ example: 'pas_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  id: string;
+
+  @ApiProperty({ example: '+251911223344' })
+  phoneNumber: string;
+}
+
+class PassengerExistingDto extends PassengerBasicDto {
+  @ApiProperty({ example: 42, description: 'Total completed trips' })
+  totalTrips: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2025-01-15T10:30:00.000Z',
+    description: 'Timestamp of the first completed trip',
+  })
+  firstTripAt: string | null;
+}
+
+// Used when passenger is newly created (only basic info)
+export class PassengerCreatedDataDto {
+  @ApiProperty({ type: PassengerBasicDto })
+  passenger: PassengerBasicDto;
+}
+
+// Used when passenger already exists (full info)
+export class PassengerRetrievedDataDto {
+  @ApiProperty({ type: PassengerExistingDto })
+  passenger: PassengerExistingDto;
+}
+
+
+
+
+
+
+
+
+
+
+// Shared location DTO (re-usable)
+class DriverLocationDto {
+  @ApiProperty({ example: 9.0331, description: 'Latitude' })
+  lat: number;
+
+  @ApiProperty({ example: 38.7621, description: 'Longitude' })
+  lng: number;
+}
+
+// Minimal driver device info returned in responses
+class DriverDeviceInfoDto {
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId: string;
+
+  @ApiProperty({ example: 'device_abc123xyz' })
+  deviceId: string;
+
+  @ApiProperty({ enum: ['online', 'offline'] })
+  state: 'online' | 'offline';
+
+  @ApiProperty({ type: DriverLocationDto })
+  currentLocation: DriverLocationDto;
+}
+
+// Used when driver just goes online/offline (or already in that state)
+export class ToggleStateBasicResponseDto {
+  // No `data` field — we only return message
+}
+
+// Used when we switch devices (previous device forced offline)
+export class ToggleStateSwitchedDataDto {
+  @ApiProperty({
+    description: 'Current device is now online, previous online device was forced offline',
+    type: DriverDeviceInfoDto,
+  })
+  currentDevice: DriverDeviceInfoDto;
+
+  @ApiProperty({
+    description: 'Previous device that was online',
+    type: DriverDeviceInfoDto,
+  })
+  previousDevice: DriverDeviceInfoDto;
+}

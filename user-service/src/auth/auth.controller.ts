@@ -2,7 +2,6 @@ import { Controller, Post, Body, Query, UseGuards, Patch, Request, Param, Get, B
 import {
   phoneNumberSchema,
   verifyOtpSchema,
-  activateCodeSchema,
   refreshTokenSchema } from './schemas/auth-schema ';  
 import { AuthService } from './auth.service';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
@@ -118,15 +117,6 @@ async rejectDriverRequest(
 
   
 
-  @Patch('activate')
-  @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('approved') 
-  async activate(
-    @Request() request: any, 
-    @Body(new ZodValidationPipe(activateCodeSchema)) body: z.infer<typeof activateCodeSchema>
-  ) {
-    return this.authService.activate(request.user, body.code);
-  }
 
 
 

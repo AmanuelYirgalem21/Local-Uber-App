@@ -51,8 +51,3 @@ export class RefreshTokenDto extends createZodDto(refreshTokenSchema) {}
 
 
 
-export const activateCodeSchema = z.object({
-  code: z
-    .string()
-    .regex(/^\d{8}$/, 'Code must be exactly 8 digits'),
-});

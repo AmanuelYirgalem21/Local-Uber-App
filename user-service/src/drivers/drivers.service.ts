@@ -1,4 +1,4 @@
-import { Injectable,Inject, NotFoundException } from '@nestjs/common';
+import { Injectable,Inject, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { updateProfileSchema } from './schemas/driver-profile-schema';
 import { z } from 'zod';
@@ -228,19 +228,107 @@ async activationStatus(driverId: string, status: string, rejectionReason?: strin
 
 
 
-  async getPassengerInfo(phoneNumber: string) {
-    let passenger = await this.prisma.passenger.findUnique({
-      where: { phoneNumber },
+
+
+
+
+
+
+async activate(driverInfo: any, code: string) {
+  // 1. Validate activation code
+  const activationCode = await this.prisma.activationCodes.findFirst({
+    where: {
+      driverId: driverInfo.id,
+      expiresAt: { gt: new Date() },
+      status: 'active',
+    },
+  });
+
+  if (!activationCode) {
+    throw new NotFoundException('No valid activation code found.');
+  }
+
+  if (activationCode.code !== code) {
+    throw new UnauthorizedException('Invalid activation code.');
+  }
+
+  // 2. Activate driver + fetch device state
+  const driver = await this.prisma.driverInfo.update({
+    where: { id: driverInfo.id },
+    data: { status: 'active' },
+    include: {
+      devices: {
+        where: { deviceId: driverInfo.deviceId },
+        select: { state: true },
+      },
+    },
+  });
+
+  const deviceState = driver.devices[0]?.state || 'offline';
+
+  // 3. Emit event
+  this.tripClient.emit('driver.activated', {
+    driverId: driver.id,
+    deviceId: driverInfo.deviceId,
+    fullName: driver.fullName,
+    phoneNumber: driver.phoneNumber,
+    photo: driver.photo,
+    status: driver.status,
+    state: deviceState,
+  });
+
+
+
+  return {
+    message: 'Driver activated successfully.',
+    data: {
+      driver,   // ← Everything except deviceToken
+      deviceState,
+    },
+  };
+}
+
+
+
+
+
+async getPassengerInfo(phoneNumber: string) {
+  let passenger = await this.prisma.passenger.findUnique({
+    where: { phoneNumber },
+  });
+
+  // Create on first-time
+  if (!passenger) {
+    passenger = await this.prisma.passenger.create({
+      data: { phoneNumber },
     });
 
-    if (!passenger) {
-      passenger = await this.prisma.passenger.create({
-        data: { phoneNumber },
-      });
-    }
-
-    return passenger;
+    return {
+      message: 'Passenger created successfully.',
+      data: {
+        passenger: {
+          id: passenger.id,
+          phoneNumber: passenger.phoneNumber,
+        },
+      },
+    };
   }
+
+  return {
+    message: 'Passenger retrieved successfully.',
+    data: {
+      passenger: {
+        id: passenger.id,
+        phoneNumber: passenger.phoneNumber,
+        totalTrips: passenger.totalTrips,
+        firstTripAt: passenger.firstTripAt
+      },
+    },
+  };
+}
+
+
+
 
 
 
@@ -257,6 +345,11 @@ async activationStatus(driverId: string, status: string, rejectionReason?: strin
 
     return existing;
   }
+
+
+
+
+
 
 
 
@@ -363,6 +456,7 @@ async toggleDriverState(driverInfo: any, targetState: 'online' | 'offline',  cur
     }
 
 }
+
 
 
 
