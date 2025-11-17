@@ -297,3 +297,134 @@ export class ToggleStateSwitchedDataDto {
   })
   previousDevice: DriverDeviceInfoDto;
 }
+
+
+
+
+
+//////////----------------
+export class SubmitFeedbackResponseDataDto {
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId: string;
+
+  @ApiProperty({ example: '2025-04-05T12:30:00.000Z' })
+  submittedAt: string;
+
+  @ApiProperty({ example: 'The meter sometimes lags when starting a trip...' })
+  feedback: string;
+}
+
+export class SubmitFeedbackSuccessDto {
+  @ApiProperty({ type: SubmitFeedbackResponseDataDto })
+  feedback: SubmitFeedbackResponseDataDto;
+}
+
+
+
+
+// src/drivers/responses/delete-driver-response.dto.ts
+
+export class DeleteDriverResponseDataDto {
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId: string;
+
+  @ApiProperty({ example: 'deleted' })
+  status: 'deleted';
+
+  @ApiProperty({ example: '2025-11-17T08:08:00.000Z' })
+  deletedAt: string;
+}
+
+export class DeleteDriverSuccessDto {
+  @ApiProperty({ type: DeleteDriverResponseDataDto })
+  driver: DeleteDriverResponseDataDto;
+}
+
+
+
+
+
+
+export class PendingProfileUpdateDto {
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId: string;
+
+  @ApiProperty({ example: '2025-11-17T08:11:00.000Z' })
+  submittedAt: string;
+
+  @ApiProperty({ example: 'pending' })
+  status: 'pending';
+
+  @ApiProperty({ example: true, description: 'Whether new photo was uploaded' })
+  photoUploaded: boolean;
+
+  @ApiProperty({ example: true, description: 'Whether new vehicle photo was uploaded' })
+  vehiclePhotoUploaded: boolean;
+}
+
+export class ProfileUpdateResponseDataDto {
+  @ApiProperty({ type: PendingProfileUpdateDto })
+  update: PendingProfileUpdateDto;
+}
+
+
+
+
+
+
+
+
+// src/drivers/responses/online-drivers-admin.dto.ts
+
+class LocationPointDto {
+  @ApiProperty({ example: 9.0456 })
+  lat: number;
+
+  @ApiProperty({ example: 38.7701 })
+  lng: number;
+}
+
+export class OnlineDriverAdminDto {
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  id: string;
+
+  @ApiProperty({ example: 'Abebe Bekele' })
+  fullName: string;
+
+  @ApiProperty({ example: '+251911223344' })
+  phoneNumber: string;
+
+  @ApiProperty({ example: 'https://macha-taxi.s3.amazonaws.com/driver-photos/...' })
+  photo: string;
+
+  @ApiProperty({ example: 2.4, description: 'Distance from center (km)' })
+  distance: number;
+}
+
+class FleetStatsDto {
+  @ApiProperty({ example: 47 })
+  totalFiltered: number;
+
+  @ApiProperty({ example: 284 })
+  totalOnlineDrivers: number;
+
+  @ApiProperty({ example: 89 })
+  totalActiveTrips: number;
+
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 20 })
+  limit: number;
+
+  @ApiProperty({ example: 3 })
+  totalPages: number;
+}
+
+export class OnlineDriversAdminResponseDataDto {
+  @ApiProperty({ type: [OnlineDriverAdminDto] })
+  drivers: OnlineDriverAdminDto[];
+
+  @ApiProperty({ type: FleetStatsDto })
+  meta: FleetStatsDto;
+}

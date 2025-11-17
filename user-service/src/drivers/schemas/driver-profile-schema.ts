@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
 
 
 export const agreementSchema = z.object({
@@ -63,3 +65,157 @@ export const toggleStateSchema = z.object({
   }),
 });
 export class toggleStateSchemaDto extends createZodDto(toggleStateSchema) {}
+
+////////////////---------
+
+
+
+export const submitFeedbackSchema = z.object({
+  feedback: z
+    .string()
+    .min(1, 'Feedback cannot be empty')
+    .max(1000, 'Feedback must be 1000 characters or less')
+    .trim(),
+});
+
+export class SubmitFeedbackDto extends createZodDto(submitFeedbackSchema) {
+  @ApiProperty({
+    description: 'Your feedback about the app, service, or suggestions',
+    example: 'The meter sometimes lags when starting a trip. Please fix it!',
+    minLength: 1,
+    maxLength: 1000,
+  })
+  feedback!: string;
+}
+
+
+
+
+
+
+
+
+
+export const requestProfileUpdateSchema = z.object({
+  fullName: z.string().min(2).max(100).optional(),
+  phoneNumber: z.string().regex(/^\+251\d{9}$/).optional(),
+  driverLicenseNumber: z.string().min(5).max(50).optional(),
+  emergencyPhoneNumber: z.string().regex(/^\+251\d{9}$/).optional(),
+
+  model: z.string().min(1).max(100).optional(),
+  productionYear: z.coerce.number().int().min(1900).max(new Date().getFullYear() + 1).optional(),
+  seatCount: z.coerce.number().int().min(1).max(50).optional(),
+  color: z.string().min(1).max(50).optional(),
+  plateNumber: z
+    .string()
+    .regex(/^([A-Z]{1,3}\d{3,5}|[A-Z]{1,3}\s\d{3,5})$/, 'Invalid Ethiopian plate format')
+    .optional(),
+  boardNumber: z.string().min(1).max(50).optional(),
+
+  // These are URLs from client (if not uploading new files)
+  photo: z.string().url().optional(),
+  vehiclePhoto: z.string().url().optional(),
+});
+
+export class RequestProfileUpdateDto extends createZodDto(requestProfileUpdateSchema) {
+  @ApiProperty({ example: 'Abebe Bekele', required: false })
+  fullName?: string;
+
+  @ApiProperty({ example: '+251911223344', required: false })
+  phoneNumber?: string;
+
+  @ApiProperty({ example: 'DL-12345-2020', required: false })
+  driverLicenseNumber?: string;
+
+  @ApiProperty({ example: '+251911998877', required: false })
+  emergencyPhoneNumber?: string;
+
+  @ApiProperty({ example: 'Toyota Corolla', required: false })
+  model?: string;
+
+  @ApiProperty({ example: 2020, required: false })
+  productionYear?: number;
+
+  @ApiProperty({ example: 4, required: false })
+  seatCount?: number;
+
+  @ApiProperty({ example: 'White', required: false })
+  color?: string;
+
+  @ApiProperty({ example: 'AA12345', required: false })
+  plateNumber?: string;
+
+  @ApiProperty({ example: 'BOARD-001', required: false })
+  boardNumber?: string;
+
+  @ApiProperty({ example: 'https://...', required: false })
+  photo?: string;
+
+  @ApiProperty({ example: 'https://...', required: false })
+  vehiclePhoto?: string;
+}
+
+
+
+
+
+export const onlineDriversAdminQuerySchema = z.object({
+  name: z
+    .string()
+    .optional()
+    .describe('Search by driver full name (starts with)'),
+
+  phoneNumber: z
+    .string()
+    .regex(/^\+251\d{9}$/, 'Must be Ethiopian phone number: +2519XXXXXXXX')
+    .optional()
+    .describe('Search by driver phone number'),
+
+  page: z
+    .string()
+    .default('1')
+    .transform((v) => parseInt(v, 10))
+    .pipe(z.number().min(1))
+    .default(1),
+
+  limit: z
+    .string()
+    .default('20')
+    .transform((v) => parseInt(v, 10))
+    .pipe(z.number().min(1).max(100))
+    .default(20),
+
+  lat: z
+    .string()
+    .optional()
+    .transform((v) => (v ? parseFloat(v) : undefined))
+    .pipe(z.number().min(-90).max(90).optional())
+    .describe('Center latitude for distance sorting'),
+
+  lng: z
+    .string()
+    .optional()
+    .transform((v) => (v ? parseFloat(v) : undefined))
+    .pipe(z.number().min(-180).max(180).optional())
+    .describe('Center longitude for distance sorting'),
+});
+
+export class OnlineDriversAdminQueryDto extends createZodDto(onlineDriversAdminQuerySchema) {
+  @ApiProperty({ example: 'Abebe', required: false })
+  name?: string;
+
+  @ApiProperty({ example: '+251911223344', required: false })
+  phoneNumber?: string;
+
+  @ApiProperty({ example: 1, minimum: 1, default: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 20, minimum: 1, maximum: 100, default: 20 })
+  limit!: number;
+
+  @ApiProperty({ example: 9.0331, required: false })
+  lat?: number;
+
+  @ApiProperty({ example: 38.7621, required: false })
+  lng?: number;
+}

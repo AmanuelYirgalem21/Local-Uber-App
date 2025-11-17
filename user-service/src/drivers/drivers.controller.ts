@@ -1,6 +1,7 @@
 import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query, Post, Param, NotFoundException,  UseInterceptors, UploadedFiles } from '@nestjs/common';
 import { DriversService } from './drivers.service';
-import { agreementSchema, updateProfileSchema, toggleStateSchema, activateCodeSchema, passengerPhoneNumberSchema } from './schemas/driver-profile-schema';
+import { agreementSchema, updateProfileSchema, toggleStateSchema, activateCodeSchema, passengerPhoneNumberSchema, submitFeedbackSchema, requestProfileUpdateSchema, onlineDriversAdminQuerySchema
+ } from './schemas/driver-profile-schema';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
 import { z } from 'zod';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
@@ -8,7 +9,7 @@ import { StatusGuard } from 'src/common/guards/status.guard';
 import { Status } from 'src/common/decorators/status.decorator';
 import { MessagePattern, EventPattern, Payload } from '@nestjs/microservices';
 import { FileUploadInterceptor } from 'src/common/interceptors/file-upload.interceptor';
-import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiConsumes } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiConsumes, ApiQuery } from '@nestjs/swagger';
 import { ApiSuccessResponse } from 'src/common/swagger/decorators/api-success-response.decorator';
 import { ApiErrorResponse } from 'src/common/swagger/decorators/api-error-response.decorator';
 import { AgreeTermsDataDto, 
@@ -20,8 +21,19 @@ import { AgreeTermsDataDto,
   PassengerRetrievedDataDto, 
   PassengerCreatedDataDto,
   ToggleStateBasicResponseDto,
-  ToggleStateSwitchedDataDto, } from './responses/drivers-response';
-import { AgreementDto, UpdateProfileDto, ActivateCodeDto, PassengerPhoneNumberDto, toggleStateSchemaDto } from './schemas/driver-profile-schema';
+  ToggleStateSwitchedDataDto,
+  SubmitFeedbackSuccessDto,
+  DeleteDriverSuccessDto,
+  ProfileUpdateResponseDataDto,
+  OnlineDriversAdminResponseDataDto
+
+
+ } from './responses/drivers-response';
+import { AgreementDto, UpdateProfileDto, ActivateCodeDto, PassengerPhoneNumberDto, toggleStateSchemaDto, SubmitFeedbackDto, RequestProfileUpdateDto, OnlineDriversAdminQueryDto } from './schemas/driver-profile-schema';
+
+
+
+
 
 
 
@@ -222,7 +234,6 @@ async getPassengerInfo(
 @ApiErrorResponse(401, 'Unauthorized')
 @ApiErrorResponse(403, 'Only active drivers can toggle state')
 @ApiErrorResponse(404, 'Driver device not found')
-
 async toggleState(
   @Request() request: any,
   @Body(new ZodValidationPipe(toggleStateSchema))
@@ -256,66 +267,202 @@ async toggleState(
 
 
 
+/////////////------------
 
-
-  @Post('feedback')
-  @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('active')
-  async submitFeedback(@Request() request, @Body() body) {
-    const driverId = request.user.id;
-    return this.driversService.submitFeedback(driverId, body.feedback);
-  }
-
-
+  // @Post('feedback')
+  // @UseGuards(JwtAuthGuard, StatusGuard)
+  // @Status('active')
+  // async submitFeedback(@Request() request, @Body() body) {
+  //   const driverId = request.user.id;
+  //   return this.driversService.submitFeedback(driverId, body.feedback);
+  // }
 
 
 
-  @Patch('delete')
-  @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('active')
-  async deleteDriver(@Request() request) {
-    const driverId = request.user.id;
-    return this.driversService.deleteDriver(driverId);
-  }
+@Post('feedback')
+@UseGuards(JwtAuthGuard, StatusGuard)
+@Status('active')
+@ApiOperation({
+  summary: 'Submit feedback from driver',
+  description:
+    'Allows active drivers to send feedback, bug reports, or suggestions directly to the Macha Taxi team.',
+})
+@ApiBody({
+  type: SubmitFeedbackDto,
+})
+@ApiSuccessResponse('Feedback submitted successfully.', SubmitFeedbackSuccessDto)
+@ApiErrorResponse(400, 'Feedback cannot be empty')
+@ApiErrorResponse(400, 'Feedback must be 1000 characters or less')
+@ApiErrorResponse(400, 'Driver not found')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Only active drivers can submit feedback')
 
+async submitFeedback(
+  @Request() request,
+  @Body(new ZodValidationPipe(submitFeedbackSchema))
+  body: SubmitFeedbackDto,
+) {
+  const driverId = request.user.id;
+  return this.driversService.submitFeedback(driverId, body.feedback);
+}
+
+
+
+
+
+
+
+
+  // @Patch('delete')
+  // @UseGuards(JwtAuthGuard, StatusGuard)
+  // @Status('active')
+  // async deleteDriver(@Request() request) {
+  //   const driverId = request.user.id;
+  //   return this.driversService.deleteDriver(driverId);
+  // }
+
+
+
+
+
+@Patch('delete')
+@UseGuards(JwtAuthGuard, StatusGuard)
+@Status('active')
+@ApiOperation({
+  summary: 'Soft-delete driver account',
+})
+@ApiSuccessResponse('Driver deleted successfully.', DeleteDriverSuccessDto)
+
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Only active drivers can delete their account')
+@ApiErrorResponse(404, 'Driver not found')
+
+async deleteDriver(@Request() request) {
+  const driverId = request.user.id;
+  return this.driversService.deleteDriver(driverId);
+}
 
 
 
 
   
   
+// @Patch('request-profile-update')
+//   @UseGuards(JwtAuthGuard, StatusGuard)
+//   @Status('active')
+//   @UseInterceptors(FileUploadInterceptor(['photo', 'vehiclePhoto']))
+//   async requestProfileUpdate(
+//     @Request() request,
+//     @Body() body: any,
+//     @UploadedFiles()
+//     files: { photo?: Express.Multer.File[]; vehiclePhoto?: Express.Multer.File[] },
+//   ) {
+//     return this.driversService.requestProfileUpdate(request.user, body, files);
+//   }
+
+
+
+
+
 @Patch('request-profile-update')
-  @UseGuards(JwtAuthGuard, StatusGuard)
-  @Status('active')
-  @UseInterceptors(FileUploadInterceptor(['photo', 'vehiclePhoto']))
-  async requestProfileUpdate(
-    @Request() request,
-    @Body() body: any,
-    @UploadedFiles()
-    files: { photo?: Express.Multer.File[]; vehiclePhoto?: Express.Multer.File[] },
-  ) {
-    return this.driversService.requestProfileUpdate(request.user, body, files);
-  }
+@UseGuards(JwtAuthGuard, StatusGuard)
+@Status('active')
+@UseInterceptors(FileUploadInterceptor(['photo', 'vehiclePhoto']))
+@ApiOperation({
+  summary: 'Request profile update (with photos)',
+})
+@ApiConsumes('multipart/form-data')
+@ApiBody({
+  description: 'Profile + vehicle updates + optional photo uploads',
+  type: RequestProfileUpdateDto,
+})
+@ApiSuccessResponse(
+  'Profile update submitted successfully and pending admin approval',
+  ProfileUpdateResponseDataDto,
+)
+@ApiErrorResponse(400, 'Invalid phone number format')
+@ApiErrorResponse(400, 'Invalid plate number format')
+@ApiErrorResponse(400, 'Only JPG/PNG images allowed')
+@ApiErrorResponse(400, 'File too large (max 5MB)')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Only active drivers can update profile')
+
+async requestProfileUpdate(
+  @Request() request,
+  @Body(new ZodValidationPipe(requestProfileUpdateSchema))
+  body: RequestProfileUpdateDto,
+
+  @UploadedFiles()
+  files: { photo?: Express.Multer.File[]; vehiclePhoto?: Express.Multer.File[] },
+) {
+  return this.driversService.requestProfileUpdate(request.user, body, files);
+}
+
+
+
+
+
+
+
+
+
+// @Get('online-drivers-admin')
+// async getOnlineDrivers(
+//   @Query('name') name?: string,
+//   @Query('phoneNumber') phoneNumber?: string,
+//   @Query('page') page?: number,
+//   @Query('limit') limit?: number,
+//   @Query('lat') lat?: string,   // optional latitude
+//   @Query('lng') lng?: string,   // optional longitude
+// ) {
+//   return this.driversService.getOnlineDrivers({
+//     name,
+//     phoneNumber,
+//     page,
+//     limit,
+//     centerLat: lat ? parseFloat(lat) : undefined,
+//     centerLng: lng ? parseFloat(lng) : undefined,
+//   });
+// }
+
+
 
 
 
 
 @Get('online-drivers-admin')
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Get all online drivers (Admin only)',
+  description:
+    'Real-time list of online drivers with distance from company HQ (or custom lat/lng).\n' +
+    'Includes fleet stats: total online, active trips.\n' +
+    'Perfect for dispatch, monitoring, and analytics.',
+})
+@ApiQuery({
+  type: OnlineDriversAdminQueryDto,
+  required: false,
+  description: 'All filters optional. Distance from company HQ unless lat/lng provided.',
+})
+@ApiSuccessResponse('Online drivers retrieved successfully.', OnlineDriversAdminResponseDataDto)
+@ApiErrorResponse(400, 'Invalid phone number format')
+@ApiErrorResponse(400, 'Invalid latitude/longitude')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+
 async getOnlineDrivers(
-  @Query('name') name?: string,
-  @Query('phoneNumber') phoneNumber?: string,
-  @Query('page') page?: number,
-  @Query('limit') limit?: number,
-  @Query('lat') lat?: string,   // optional latitude
-  @Query('lng') lng?: string,   // optional longitude
+  @Query(new ZodValidationPipe(onlineDriversAdminQuerySchema))
+  query: OnlineDriversAdminQueryDto,
 ) {
+  const { name, phoneNumber, page, limit, lat, lng } = query;
+
   return this.driversService.getOnlineDrivers({
     name,
     phoneNumber,
     page,
     limit,
-    centerLat: lat ? parseFloat(lat) : undefined,
-    centerLng: lng ? parseFloat(lng) : undefined,
+    centerLat: lat,
+    centerLng: lng,
   });
 }
 
