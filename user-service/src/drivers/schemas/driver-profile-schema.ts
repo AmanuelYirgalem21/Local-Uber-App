@@ -219,3 +219,322 @@ export class OnlineDriversAdminQueryDto extends createZodDto(onlineDriversAdminQ
   @ApiProperty({ example: 38.7621, required: false })
   lng?: number;
 }
+
+
+
+
+
+
+
+
+export const driverAdminQuerySchema = z.object({
+  name: z.string().optional(),
+  phoneNumber: z.string().optional(),
+  status: z.string().optional(),
+  minBalance: z.coerce.number().optional(),
+  maxBalance: z.coerce.number().optional(),
+  updateRequest: z.coerce.boolean().optional(),
+  sortByEarnings: z.enum(['asc', 'desc']).optional().default('desc'),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .default(10)
+    .describe('Max 100 per page'),
+});
+
+
+
+export class GetDriversAdminQueryDto extends createZodDto(driverAdminQuerySchema) {
+  @ApiPropertyOptional({ example: 'Abebe', description: 'Search by driver name (starts with)' })
+  name?: string;
+
+  @ApiPropertyOptional({ example: '+251911', description: 'Search by phone (starts with)' })
+  phoneNumber?: string;
+
+  @ApiPropertyOptional({ example: 'active', description: 'Filter by driver status' })
+  status?: string;
+
+  @ApiPropertyOptional({ type: Number, example: 5000, description: 'Minimum credit balance' })
+  minBalance?: number;
+
+  @ApiPropertyOptional({ type: Number, example: 50000, description: 'Maximum credit balance' })
+  maxBalance?: number;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    example: true,
+    description: 'Show only drivers with pending profile update requests',
+  })
+  updateRequest?: boolean;
+
+@ApiPropertyOptional({
+  enum: ['asc', 'desc'],
+  default: 'desc',
+  example: 'desc',
+  description: 'Sort by total earnings',
+})
+sortByEarnings!: 'asc' | 'desc';
+
+@ApiProperty({ type: Number, minimum: 1, default: 1, example: 1 })
+page!: number; // <-- must NOT be optional
+
+@ApiProperty({ type: Number, minimum: 1, maximum: 100, default: 10, example: 10 })
+limit!: number; // <-- must NOT be optional
+
+}
+
+
+
+
+
+
+
+
+
+export const exportDriversQuerySchema = z.object({
+  startDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'startDate must be in YYYY-MM-DD format')
+    .transform(val => `${val}T00:00:00+03:00`)
+    .describe('Start date (inclusive) in YYYY-MM-DD'),
+
+  endDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'endDate must be in YYYY-MM-DD format')
+    .transform(val => `${val}T23:59:59+03:00`)
+    .describe('End date (inclusive) in YYYY-MM-DD'),
+}).refine(data => new Date(data.startDate) <= new Date(data.endDate), {
+  message: 'startDate must be before or equal to endDate',
+});
+
+
+export class ExportDriversQueryDto extends createZodDto(exportDriversQuerySchema) {
+  @ApiProperty({
+    example: '2025-01-01',
+    description: 'Start date in YYYY-MM-DD format (inclusive)',
+  })
+  startDate!: string;
+
+  @ApiProperty({
+    example: '2025-11-18',
+    description: 'End date in YYYY-MM-DD format (inclusive)',
+  })
+  endDate!: string;
+}
+
+
+
+
+
+
+
+
+export const driverIdParamSchema = z.object({
+  driverId: z
+    .string()
+    .regex(/^drv_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, 
+      'Invalid driver ID format')
+    .describe('Driver UUID with drv_ prefix'),
+});
+
+
+
+export const rejectProfileRequestSchema = z.object({
+  rejectionReason: z
+    .string()
+    .min(10, 'Rejection reason must be at least 10 characters')
+    .max(500, 'Rejection reason too long (max 500)')
+    .describe('Clear reason why the profile update was rejected'),
+});
+
+
+export class RejectProfileRequestDto extends createZodDto(rejectProfileRequestSchema) {
+  @ApiProperty({
+    example: 'The provided driver license number belongs to another registered driver.',
+    description: 'Admin reason for rejecting the profile update',
+    minLength: 10,
+    maxLength: 500,
+  })
+  rejectionReason!: string;
+}
+
+
+
+export const rejectVehicleRequestSchema = z.object({
+  rejectionReason: z
+    .string()
+    .min(10, 'Rejection reason must be at least 10 characters')
+    .max(500, 'Rejection reason too long (max 500)')
+    .describe('Reason why the vehicle update was rejected'),
+});
+
+export class RejectVehicleRequestDto extends createZodDto(rejectVehicleRequestSchema) {
+  @ApiProperty({
+    example: 'Plate number already registered to another vehicle.',
+    description: 'Admin reason for rejecting the vehicle update',
+    minLength: 10,
+    maxLength: 500,
+  })
+  rejectionReason!: string;
+}
+
+
+
+
+
+
+
+
+
+export const driverCreditsQuerySchema = z.object({
+  page: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .default(1)
+    .describe('Page number (1-indexed)'),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(10)
+    .describe('Items per page (max 100)'),
+});
+
+export class DriverCreditsQueryDto extends createZodDto (driverCreditsQuerySchema) {
+  @ApiProperty({ example: 1, minimum: 1, default: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 10, minimum: 1, maximum: 100, default: 10 })
+  limit!: number;
+}
+
+
+
+
+
+
+export const topUpCreditSchema = z.object({
+  amount: z.coerce
+    .number()
+    .positive('Amount must be positive')
+    .max(500000, 'Maximum top-up is 500,000 ETB')
+    .describe('Top-up amount in ETB'),
+
+  recipientAccount: z
+    .string()
+    .regex(/^\d{10,20}$/, 'Invalid bank account number')
+    .describe('Recipient bank account (driver’s account)'),
+});
+
+
+export class TopUpCreditDto extends createZodDto(topUpCreditSchema) {
+  @ApiProperty({
+    example: 25000,
+    description: 'Amount to add to driver balance (ETB)',
+    minimum: 1,
+    maximum: 500000,
+  })
+  amount!: number;
+
+  @ApiProperty({
+    example: '6037998877665544',
+    description: "Driver's bank account number that received the deposit",
+  })
+  recipientAccount!: string;
+}
+
+
+
+
+
+export const driverPenaltiesQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+});
+
+export class DriverPenaltiesQueryDto extends createZodDto(driverPenaltiesQuerySchema) {
+  @ApiProperty({ example: 1, minimum: 1, default: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 10, minimum: 1, maximum: 100, default: 10 })
+  limit!: number;
+}
+
+
+
+
+
+
+
+
+// schemas/create-penalty.schema.ts
+
+export const createPenaltySchema = z.object({
+  type: z.enum(['suspension', 'termination'], {
+    message: 'Type must be "suspension" or "termination"',
+  }),
+
+  title: z
+    .string()
+    .min(5, 'Title too short')
+    .max(100, 'Title too long'),
+
+  description: z
+    .string()
+    .min(10, 'Description must be at least 10 characters')
+    .max(1000, 'Description too long'),
+
+  startAt: z.coerce
+    .date()
+    .refine(
+      (date) => date.getTime() >= new Date().setHours(0, 0, 0, 0),
+      { message: 'Start date cannot be in the past' },
+    ),
+
+  endAt: z.coerce.date().optional().nullable(),
+})
+  // Suspension requires end date
+  .refine(
+    (data) => data.type !== 'suspension' || !!data.endAt,
+    {
+      message: 'Suspension must include an end date',
+      path: ['endAt'],
+    },
+  )
+  // End date must be >= start date if provided
+  .refine(
+    (data) => !data.endAt || data.endAt.getTime() >= data.startAt.getTime(),
+    {
+      message: 'End date cannot be before start date',
+      path: ['endAt'],
+    },
+  );
+
+
+
+export class CreatePenaltyDto extends createZodDto(createPenaltySchema) {
+  @ApiProperty({ enum: ['suspension', 'termination'], example: 'suspension' })
+  type!: 'suspension' | 'termination';
+
+  @ApiProperty({ example: 'Repeated Late Pickups' })
+  title!: string;
+
+  @ApiProperty({ example: 'Driver was late for 5+ rides in the past week despite warnings.' })
+  description!: string;
+
+  @ApiProperty({ example: '2025-11-20T00:00:00.000Z' })
+  startAt!: Date;
+
+  @ApiProperty({
+    example: '2025-11-27T23:59:59.000Z',
+    description: 'Required for suspension. Not applicable for termination.',
+    nullable: true,
+  })
+  endAt?: Date | null;
+}

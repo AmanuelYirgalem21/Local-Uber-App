@@ -1,6 +1,8 @@
 import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query, Post, Param, NotFoundException,  UseInterceptors, UploadedFiles } from '@nestjs/common';
 import { DriversService } from './drivers.service';
-import { agreementSchema, updateProfileSchema, toggleStateSchema, activateCodeSchema, passengerPhoneNumberSchema, submitFeedbackSchema, requestProfileUpdateSchema, onlineDriversAdminQuerySchema
+import { agreementSchema, updateProfileSchema, toggleStateSchema, activateCodeSchema, passengerPhoneNumberSchema, submitFeedbackSchema, 
+  requestProfileUpdateSchema, onlineDriversAdminQuerySchema, driverAdminQuerySchema, exportDriversQuerySchema, driverIdParamSchema, rejectVehicleRequestSchema, 
+  rejectProfileRequestSchema, driverCreditsQuerySchema, topUpCreditSchema, driverPenaltiesQuerySchema, createPenaltySchema
  } from './schemas/driver-profile-schema';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
 import { z } from 'zod';
@@ -9,7 +11,7 @@ import { StatusGuard } from 'src/common/guards/status.guard';
 import { Status } from 'src/common/decorators/status.decorator';
 import { MessagePattern, EventPattern, Payload } from '@nestjs/microservices';
 import { FileUploadInterceptor } from 'src/common/interceptors/file-upload.interceptor';
-import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiConsumes, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiConsumes, ApiQuery, ApiParam } from '@nestjs/swagger';
 import { ApiSuccessResponse } from 'src/common/swagger/decorators/api-success-response.decorator';
 import { ApiErrorResponse } from 'src/common/swagger/decorators/api-error-response.decorator';
 import { AgreeTermsDataDto, 
@@ -25,11 +27,28 @@ import { AgreeTermsDataDto,
   SubmitFeedbackSuccessDto,
   DeleteDriverSuccessDto,
   ProfileUpdateResponseDataDto,
-  OnlineDriversAdminResponseDataDto
+  OnlineDriversAdminResponseDataDto,
+  GetDriversAdminResponseDto,
+  ExportDriversResponseDto,
+  DriverAdminDetailResponseDto,
+  DriverProfilePendingResponseDto,
+  DriverVehiclePendingResponseDto,
+  ApproveProfileResponseDto,
+  RejectProfileResponseDto,
+  ApproveVehicleResponseDto, RejectVehicleResponseDto,  UploadDriverDocumentsResponseDto,GetDriverCreditsResponseDto, TopUpCreditResponseDto, GetDriverPenaltiesResponseDto,
+  CreatePenaltyResponseDto
 
 
  } from './responses/drivers-response';
-import { AgreementDto, UpdateProfileDto, ActivateCodeDto, PassengerPhoneNumberDto, toggleStateSchemaDto, SubmitFeedbackDto, RequestProfileUpdateDto, OnlineDriversAdminQueryDto } from './schemas/driver-profile-schema';
+import { AgreementDto, UpdateProfileDto, ActivateCodeDto, PassengerPhoneNumberDto, toggleStateSchemaDto, SubmitFeedbackDto, RequestProfileUpdateDto, OnlineDriversAdminQueryDto,
+  GetDriversAdminQueryDto, ExportDriversQueryDto, RejectProfileRequestDto, RejectVehicleRequestDto, DriverCreditsQueryDto, TopUpCreditDto, DriverPenaltiesQueryDto, CreatePenaltyDto
+
+ } from './schemas/driver-profile-schema';
+
+
+
+
+
 
 
 
@@ -469,105 +488,385 @@ async getOnlineDrivers(
 
 
 
+// @Get('drivers-admin')
+// async getDriversAdmin(
+//   @Query('name') name?: string,
+//   @Query('phoneNumber') phoneNumber?: string,
+//   @Query('status') status?: string,
+//   @Query('minBalance') minBalance?: number,
+//   @Query('maxBalance') maxBalance?: number,
+//   @Query('updateRequest') updateRequest?: boolean,
+//   @Query('sortByEarnings') sortByEarnings?: 'asc' | 'desc',
+//   @Query('page') page?: number,
+//   @Query('limit') limit?: number,
+// ) {
+//   return this.driversService.getActiveDrivers({
+//     name,
+//     phoneNumber,
+//     status,
+//     minBalance,
+//     maxBalance,
+//     updateRequest,
+//     sortByEarnings,
+//     page,
+//     limit,
+//   });
+// }
+
+
+
 @Get('drivers-admin')
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Get drivers list for Admin dashboard with advanced filters & pagination',
+})
+@ApiQuery({ name: 'name', required: false, type: String, example: 'Abebe' })
+@ApiQuery({ name: 'phoneNumber', required: false, type: String, example: '+251911' })
+@ApiQuery({ name: 'status', required: false, type: String, example: 'active' })
+@ApiQuery({ name: 'minBalance', required: false, type: Number, example: 5000 })
+@ApiQuery({ name: 'maxBalance', required: false, type: Number, example: 100000 })
+@ApiQuery({ name: 'updateRequest', required: false, type: Boolean, example: true })
+@ApiQuery({
+  name: 'sortByEarnings',
+  required: false,
+  enum: ['asc', 'desc'],
+  example: 'desc',
+})
+@ApiQuery({ name: 'page', required: false, type: Number, example: 1, minimum: 1 })
+@ApiQuery({ name: 'limit', required: false, type: Number, example: 10, minimum: 1, maximum: 100 })
+
+@ApiSuccessResponse('Drivers fetched successfully', GetDriversAdminResponseDto)
+
+@ApiErrorResponse(400, 'Invalid query parameters')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+
 async getDriversAdmin(
-  @Query('name') name?: string,
-  @Query('phoneNumber') phoneNumber?: string,
-  @Query('status') status?: string,
-  @Query('minBalance') minBalance?: number,
-  @Query('maxBalance') maxBalance?: number,
-  @Query('updateRequest') updateRequest?: boolean,
-  @Query('sortByEarnings') sortByEarnings?: 'asc' | 'desc',
-  @Query('page') page?: number,
-  @Query('limit') limit?: number,
+  @Query(new ZodValidationPipe(driverAdminQuerySchema))
+  query: GetDriversAdminQueryDto,
 ) {
-  return this.driversService.getActiveDrivers({
-    name,
-    phoneNumber,
-    status,
-    minBalance,
-    maxBalance,
-    updateRequest,
-    sortByEarnings,
-    page,
-    limit,
-  });
+  const result = await this.driversService.getActiveDrivers(query);
+
+  return {
+    ...result,
+    page: query.page ?? 1,
+    limit: query.limit ?? 10,
+    totalPages: Math.ceil(result.total / (query.limit ?? 10)),
+  };
 }
 
 
+
+
+
+
+
+
+
+
+
+// @Get('export-active-drivers')
+// async exportDrivers(
+//   @Query('startDate') startDate?: string,
+//   @Query('endDate') endDate?: string,
+// ) {
+//   return this.driversService.exportActiveDriversToCsv({ startDate, endDate });
+// }
 
 
 
 
 @Get('export-active-drivers')
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Export active drivers report as CSV (Admin only)',
+  description: 'Generates a CSV file of all drivers registered between startDate and endDate (inclusive) and uploads it to S3. Returns a temporary download URL.',
+})
+@ApiQuery({
+  name: 'startDate',
+  type: String,
+  required: true,
+  example: '2025-01-01',
+  description: 'YYYY-MM-DD',
+})
+@ApiQuery({
+  name: 'endDate',
+  type: String,
+  required: true,
+  example: '2025-11-18',
+  description: 'YYYY-MM-DD',
+})
+
+@ApiSuccessResponse('CSV generated and uploaded successfully', ExportDriversResponseDto)
+@ApiErrorResponse(400, 'Invalid date format. Use YYYY-MM-DD')
+@ApiErrorResponse(400, 'startDate must be before or equal to endDate')
+@ApiErrorResponse(400, 'No driver records found for the given date range')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(500, 'Failed to generate CSV')
+
 async exportDrivers(
-  @Query('startDate') startDate?: string,
-  @Query('endDate') endDate?: string,
+  @Query(new ZodValidationPipe(exportDriversQuerySchema))
+  query: ExportDriversQueryDto,
 ) {
-  return this.driversService.exportActiveDriversToCsv({ startDate, endDate });
+  return this.driversService.exportActiveDriversToCsv(query);
+}
+
+//////////////////////--------------
+
+
+
+
+
+
+
+  // @Get('admin/:driverId')
+  // async getDriverDetails(@Param('driverId') driverId: string) {
+  //   return this.driversService.getDriverDetails(driverId);
+  // }
+
+
+  @Get('admin/:driverId')
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Get full driver details for Admin (including pending updates & documents)',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+  description: 'Driver ID with drv_ prefix',
+})
+
+@ApiSuccessResponse('Driver details fetched successfully', DriverAdminDetailResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'Driver not found')
+
+async getDriverDetails(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+) {
+  return this.driversService.getDriverDetails(params.driverId);
 }
 
 
-////////////
-  @Get('admin/:driverId')
-  async getDriverDetails(@Param('driverId') driverId: string) {
-    return this.driversService.getDriverDetails(driverId);
-  }
 
+
+  // @Get('profile-pending/:driverId')
+  // async getDriverProfilePending(@Param('driverId') driverId: string) {
+  //   const result = await this.driversService.getDriverProfilePending(driverId);
+  //   if (!result) throw new NotFoundException('No pending driver profile update found.');
+  //   return result;
+  // }
 
 
 
   @Get('profile-pending/:driverId')
-  async getDriverProfilePending(@Param('driverId') driverId: string) {
-    const result = await this.driversService.getDriverProfilePending(driverId);
-    if (!result) throw new NotFoundException('No pending driver profile update found.');
-    return result;
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Get pending driver profile update request (Admin only)',
+  description: 'Returns current vs requested profile changes for a driver. Returns 404 if no pending request.',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+  description: 'Driver ID with drv_ prefix',
+})
+
+@ApiSuccessResponse('Pending profile update found', DriverProfilePendingResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'No pending driver profile update found.')
+
+async getDriverProfilePending(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+) {
+  const result = await this.driversService.getDriverProfilePending(params.driverId);
+  if (!result) {
+    throw new NotFoundException('No pending driver profile update found.');
   }
+  return result;
+}
 
 
 
 
-    @Get('vehicle-pending/:driverId')
-  async getVehicleProfilePending(@Param('driverId') driverId: string) {
-    const result = await this.driversService.getVehicleProfilePending(driverId);
-    if (!result) throw new NotFoundException('No pending vehicle update found.');
-    return result;
+
+
+
+
+
+  //   @Get('vehicle-pending/:driverId')
+  // async getVehicleProfilePending(@Param('driverId') driverId: string) {
+  //   const result = await this.driversService.getVehicleProfilePending(driverId);
+  //   if (!result) throw new NotFoundException('No pending vehicle update found.');
+  //   return result;
+  // }
+
+
+
+
+  @Get('vehicle-pending/:driverId')
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Get pending vehicle update request (Admin only)',
+  description: 'Shows current vs requested vehicle changes for a driver. Returns 404 if no pending request exists.',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+  description: 'Driver ID with drv_ prefix',
+})
+
+@ApiSuccessResponse('Pending vehicle update found', DriverVehiclePendingResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'No pending vehicle update found.')
+
+async getVehicleProfilePending(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+) {
+  const result = await this.driversService.getVehicleProfilePending(params.driverId);
+  if (!result) {
+    throw new NotFoundException('No pending vehicle update found.');
   }
+  return result;
+}
 
 
 
+
+
+  // @Patch('approve-profile-request/:driverId')
+  // async approveDriverProfile(@Param('driverId') driverId: string) {
+  //   return this.driversService.approveDriverProfile(driverId);
+  // }
 
 
 
   @Patch('approve-profile-request/:driverId')
-  async approveDriverProfile(@Param('driverId') driverId: string) {
-    return this.driversService.approveDriverProfile(driverId);
-  }
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Approve pending driver profile update (Admin only)',
+  description: 'Applies the pending profile changes to the driver and removes the pending request.',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+  description: 'Driver ID with drv_ prefix',
+})
+
+@ApiSuccessResponse('Driver profile update approved successfully', ApproveProfileResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'No pending driver profile found.')
+
+async approveDriverProfile(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+) {
+  return this.driversService.approveDriverProfile(params.driverId);
+}
 
 
 
 
+
+
+
+  // @Patch('reject-profile-request/:driverId')
+  // async rejectDriverProfile(
+  //   @Param('driverId') driverId: string,
+  //   @Body('rejectionReason') rejectionReason: string,
+  // ) {
+  //   return this.driversService.rejectDriverProfile(driverId, rejectionReason);
+  // }
 
 
 
   @Patch('reject-profile-request/:driverId')
-  async rejectDriverProfile(
-    @Param('driverId') driverId: string,
-    @Body('rejectionReason') rejectionReason: string,
-  ) {
-    return this.driversService.rejectDriverProfile(driverId, rejectionReason);
-  }
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Reject pending driver profile update (Admin only)',
+  description: 'Rejects the pending profile changes and stores the rejection reason.',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+})
+@ApiBody({ type: RejectProfileRequestDto })
+
+@ApiSuccessResponse('Driver profile update rejected', RejectProfileResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(400, 'Rejection reason must be at least 10 characters')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'No pending driver profile found.')
+
+async rejectDriverProfile(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+  @Body(new ZodValidationPipe(rejectProfileRequestSchema))
+  body: RejectProfileRequestDto,
+) {
+  return this.driversService.rejectDriverProfile(params.driverId, body.rejectionReason);
+}
 
 
 
 
+
+
+
+  // @Patch('approve-vehicle-request/:driverId')
+  // async approveVehicleProfile(@Param('driverId') driverId: string) {
+  //   return this.driversService.approveVehicleProfile(driverId);
+  // }
 
 
 
   @Patch('approve-vehicle-request/:driverId')
-  async approveVehicleProfile(@Param('driverId') driverId: string) {
-    return this.driversService.approveVehicleProfile(driverId);
-  }
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Approve pending vehicle update request (Admin only)',
+  description: 'Applies the pending vehicle changes (creates or updates VehicleInfo) and removes the pending request.',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+  description: 'Driver ID with drv_ prefix',
+})
+
+@ApiSuccessResponse('Vehicle info update approved successfully', ApproveVehicleResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'No pending vehicle update found.')
+
+async approveVehicleProfile(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+) {
+  return this.driversService.approveVehicleProfile(params.driverId);
+}
 
 
 
@@ -575,87 +874,354 @@ async exportDrivers(
 
 
 
-  @Patch('approve-vehicle-request/:driverId')
-  async rejectVehicleProfile(
-    @Param('driverId') driverId: string,
-    @Body('rejectionReason') rejectionReason: string,
-  ) {
-    return this.driversService.rejectVehicleProfile(driverId, rejectionReason);
-  }
+  // @Patch('approve-vehicle-request/:driverId')
+  // async rejectVehicleProfile(
+  //   @Param('driverId') driverId: string,
+  //   @Body('rejectionReason') rejectionReason: string,
+  // ) {
+  //   return this.driversService.rejectVehicleProfile(driverId, rejectionReason);
+  // }
+
+
+
+  @Patch('reject-vehicle-request/:driverId')
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Reject pending vehicle update request (Admin only)',
+  description: 'Rejects the pending vehicle changes and stores the rejection reason on the current vehicle record.',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+})
+@ApiBody({ type: RejectVehicleRequestDto })
+
+@ApiSuccessResponse('Vehicle update rejected', RejectVehicleResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(400, 'Rejection reason must be at least 10 characters')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'No pending vehicle update found.')
+
+async rejectVehicleProfile(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+  @Body(new ZodValidationPipe(rejectVehicleRequestSchema))
+  body: RejectVehicleRequestDto,
+) {
+  return this.driversService.rejectVehicleProfile(params.driverId, body.rejectionReason);
+}
 
 
 
 
+  // @Patch('admin-upload-Documents/:driverId')
+  // @UseGuards(JwtAuthGuard, StatusGuard)
+  // @UseInterceptors(FileUploadInterceptor([
+  //   'vehicleTitle',
+  //   'driverLicense',
+  //   'governmentID',
+  //   'taxClearanceCertificate',
+  //   'thirdPartyInsurance',
+  //   'powerOfAttorney',
+  // ]))
+  // async uploadDriverDocuments(
+  //   @Param('driverId') driverId: string,
+  //   @Request() req,
+  // ) {
+  //   // req.files will have all uploaded files
+  //   return this.driversService.uploadDriverDocuments(driverId, req.files);
+  // }
 
-  @Patch('admin-upload-Documents/:driverId')
-  @UseGuards(JwtAuthGuard, StatusGuard)
-  @UseInterceptors(FileUploadInterceptor([
+
+
+@Patch('admin-upload-documents/:driverId')
+@UseGuards(JwtAuthGuard, StatusGuard)
+@UseInterceptors(
+  FileUploadInterceptor([
     'vehicleTitle',
     'driverLicense',
     'governmentID',
     'taxClearanceCertificate',
     'thirdPartyInsurance',
     'powerOfAttorney',
-  ]))
-  async uploadDriverDocuments(
-    @Param('driverId') driverId: string,
-    @Request() req,
-  ) {
-    // req.files will have all uploaded files
-    return this.driversService.uploadDriverDocuments(driverId, req.files);
-  }
+  ]),
+)
+@ApiOperation({
+  summary: 'Admin: Upload/Re-upload driver documents (partial or full)',
+  description: 'Allows admin to upload any combination of driver documents.',
+})
+@ApiParam({ name: 'driverId', type: String })
+@ApiConsumes('multipart/form-data')
+@ApiBody({
+  required: false,
+  schema: {
+    type: 'object',
+    properties: {
+      vehicleTitle: { type: 'string', format: 'binary' },
+      driverLicense: { type: 'string', format: 'binary' },
+      governmentID: { type: 'string', format: 'binary' },
+      taxClearanceCertificate: { type: 'string', format: 'binary' },
+      thirdPartyInsurance: { type: 'string', format: 'binary' },
+      powerOfAttorney: { type: 'string', format: 'binary' },
+    },
+  },
+})
+@ApiSuccessResponse('Driver documents uploaded successfully', UploadDriverDocumentsResponseDto)
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(400, 'No files were uploaded')
+@ApiErrorResponse(400, 'File too large / Invalid file type')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'Driver not found')
+async uploadDriverDocuments(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+  @UploadedFiles()
+  files: {
+    vehicleTitle?: Express.Multer.File[];
+    driverLicense?: Express.Multer.File[];
+    governmentID?: Express.Multer.File[];
+    taxClearanceCertificate?: Express.Multer.File[];
+    thirdPartyInsurance?: Express.Multer.File[];
+    powerOfAttorney?: Express.Multer.File[];
+  },
+) {
+  return this.driversService.uploadDriverDocuments(params.driverId, files);
+}
 
+
+
+
+
+  // @Get('credits/:driverId')
+  // async getDriverCredits(
+  //   @Param('driverId') driverId: string,
+  //   @Query('page') page = '1',
+  //   @Query('limit') limit = '10',
+  // ) {
+  //   return this.driversService.getDriverCredits(driverId, Number(page), Number(limit));
+  // }
 
 
 
   @Get('credits/:driverId')
-  async getDriverCredits(
-    @Param('driverId') driverId: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '10',
-  ) {
-    return this.driversService.getDriverCredits(driverId, Number(page), Number(limit));
-  }
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Get driver credit deposit history (Admin only)',
+  description: 'Returns paginated list of all credit deposits made by a driver.',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+})
+@ApiQuery({ name: 'page', type: Number, required: false, example: 1, minimum: 1 })
+@ApiQuery({ name: 'limit', type: Number, required: false, example: 10, minimum: 1, maximum: 100 })
+
+@ApiSuccessResponse('Driver credit history fetched successfully', GetDriverCreditsResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(400, 'Invalid pagination parameters')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'Driver not found')
+
+async getDriverCredits(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+  @Query(new ZodValidationPipe(driverCreditsQuerySchema))
+  query: DriverCreditsQueryDto,
+) {
+  return this.driversService.getDriverCredits(params.driverId, query.page, query.limit);
+}
 
 
 
+
+
+  // @Post('top-up/:driverId')
+  // @UseInterceptors(FileUploadInterceptor(['attachment']))
+  // async topUpCredit(
+  //   @Param('driverId') driverId: string,
+  //   @Body('amount') amount: string,
+  //   @Body('recipientAccount') recipientAccount: string,
+  //   @UploadedFiles() files: { attachment?: Express.Multer.File[] },
+  // ) {
+  //   const attachment = files?.attachment?.[0];
+  //   return this.driversService.topUpCredit(driverId, +amount, recipientAccount, attachment);
+  // }
 
 
   @Post('top-up/:driverId')
-  @UseInterceptors(FileUploadInterceptor(['attachment']))
-  async topUpCredit(
-    @Param('driverId') driverId: string,
-    @Body('amount') amount: string,
-    @Body('recipientAccount') recipientAccount: string,
-    @UploadedFiles() files: { attachment?: Express.Multer.File[] },
-  ) {
-    const attachment = files?.attachment?.[0];
-    return this.driversService.topUpCredit(driverId, +amount, recipientAccount, attachment);
-  }
+@UseGuards(JwtAuthGuard)
+@UseInterceptors(FileUploadInterceptor(['attachment']))
+@ApiOperation({
+  summary: 'Admin: Manually top-up driver credit balance',
+  description: 'Adds credit to a driver’s balance with optional deposit slip attachment.',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+})
+@ApiConsumes('multipart/form-data')
+@ApiBody({
+  description: 'Top-up amount and optional deposit slip',
+  type: 'multipart/form-data',
+  schema: {
+    type: 'object',
+    properties: {
+      amount: { type: 'string', example: '25000' },
+      recipientAccount: { type: 'string', example: '6037998877665544' },
+      attachment: {
+        type: 'string',
+        format: 'binary',
+        description: 'Optional deposit slip (image/PDF)',
+      },
+    },
+    required: ['amount', 'recipientAccount'],
+  },
+})
+
+@ApiSuccessResponse('Credit top-up successful', TopUpCreditResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(400, 'Amount must be positive')
+@ApiErrorResponse(400, 'Invalid bank account number')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'Driver not found')
+
+async topUpCredit(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+
+  @Body(new ZodValidationPipe(topUpCreditSchema))
+  body: TopUpCreditDto,
+
+  @UploadedFiles()
+  files: { attachment?: Express.Multer.File[] },
+) {
+  const attachment = files?.attachment?.[0];
+  return this.driversService.topUpCredit(
+    params.driverId,
+    body.amount,
+    body.recipientAccount,
+    attachment,
+  );
+}
+
+
+
+
+
+
+
+
+
+  // @Get('penalty/:driverId')
+  // async getDriverPenalties(
+  //   @Param('driverId') driverId: string,
+  //   @Query('page') page = '1',
+  //   @Query('limit') limit = '10',
+  // ) {
+  //   return this.driversService.getDriverPenalties(driverId, Number(page), Number(limit));
+  // }
+
+
+
+
 
 
   @Get('penalty/:driverId')
-  async getDriverPenalties(
-    @Param('driverId') driverId: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '10',
-  ) {
-    return this.driversService.getDriverPenalties(driverId, Number(page), Number(limit));
-  }
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Get driver penalty & suspension history (Admin only)',
+  description: 'Returns all active and past penalties for a driver with pagination.',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+})
+@ApiQuery({ name: 'page', type: Number, required: false, example: 1, minimum: 1 })
+@ApiQuery({ name: 'limit', type: Number, required: false, example: 10, minimum: 1, maximum: 100 })
 
-  @Post('penalize/:driverId')
-  async createPenalty(
-    @Param('driverId') driverId: string,
-    @Body() body: { 
-      type: 'suspension' | 'termination';
-      title: string;
-      description: string;
-      startAt: Date;
-      endAt?: Date;
-    },
-  ) {
-    return this.driversService.createPenalty(driverId, body);
-  }
+@ApiSuccessResponse('Driver penalties fetched successfully', GetDriverPenaltiesResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(400, 'Invalid pagination parameters')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'Driver not found')
+
+async getDriverPenalties(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+
+  @Query(new ZodValidationPipe(driverPenaltiesQuerySchema))
+  query: DriverPenaltiesQueryDto,
+) {
+  return this.driversService.getDriverPenalties(params.driverId, query.page, query.limit);
+}
+
+
+
+
+
+
+
+
+  // @Post('penalize/:driverId')
+  // async createPenalty(
+  //   @Param('driverId') driverId: string,
+  //   @Body() body: { 
+  //     type: 'suspension' | 'termination';
+  //     title: string;
+  //     description: string;
+  //     startAt: Date;
+  //     endAt?: Date;
+  //   },
+  // ) {
+  //   return this.driversService.createPenalty(driverId, body);
+  // }
+
+@Post('penalize/:driverId')
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Penalize driver: Suspend or Terminate (Admin only)',
+  description: 'Creates a suspension (temporary) or termination (permanent) penalty.',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+})
+@ApiBody({ type: CreatePenaltyDto })
+
+@ApiSuccessResponse('Driver penalized successfully', CreatePenaltyResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(400, 'Suspension must include an end date')
+@ApiErrorResponse(400, 'Start date cannot be in the past')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'Driver not found')
+
+async createPenalty(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+
+  @Body(new ZodValidationPipe(createPenaltySchema))
+  body: CreatePenaltyDto,
+) {
+  return this.driversService.createPenalty(params.driverId, body);
+}
+
+
 
 
 
@@ -676,6 +1242,8 @@ async exportDrivers(
     });
   }
 
+
+  
 
 
 @Patch('reverse-rejection/:id')

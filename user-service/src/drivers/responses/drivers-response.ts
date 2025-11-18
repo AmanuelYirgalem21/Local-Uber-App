@@ -428,3 +428,603 @@ export class OnlineDriversAdminResponseDataDto {
   @ApiProperty({ type: FleetStatsDto })
   meta: FleetStatsDto;
 }
+
+
+
+
+
+
+
+
+
+// dto/driver-admin-response.dto.ts
+
+class DriverAdminItemDto {
+  @ApiProperty({ example: 'active' })
+  status: string;
+
+  @ApiProperty({ example: 'Abebe Bekele' })
+  name: string;
+
+  @ApiProperty({ example: '+251911223344' })
+  phoneNumber: string;
+
+  @ApiProperty({ example: '+251911998877', nullable: true })
+  emergencyPhoneNumber: string | null;
+
+  @ApiProperty({ example: 'DL-12345678' })
+  driverLicenseNumber: string;
+
+  @ApiProperty({ example: 28450.5, description: 'Current credit balance' })
+  creditBalance: number;
+
+  @ApiProperty({ example: 1250000.75, description: 'Total earnings from completed trips' })
+  totalEarnings: number;
+
+  @ApiProperty({ example: '2024-01-15T10:30:00+03:00' })
+  registeredAt: string;
+
+  @ApiProperty({ example: '2024-01-20T08:15:00+03:00', nullable: true })
+  approvedAt: string | null;
+}
+
+export class GetDriversAdminResponseDto {
+  @ApiProperty({ type: [DriverAdminItemDto] })
+  drivers: DriverAdminItemDto[];
+
+  @ApiProperty({ example: 342 })
+  total: number;
+
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 10 })
+  limit: number;
+
+  @ApiProperty({ example: 35, description: 'Total pages = ceil(total / limit)' })
+  totalPages: number;
+}
+
+
+
+
+
+
+
+export class ExportDriversResponseDto {
+  @ApiProperty({
+    example: 'https://s3.amazonaws.com/bucket/driver-reports/drivers-20251118-174521.csv',
+    description: 'Pre-signed URL to download the CSV file (valid for 1 hour)',
+  })
+  url!: string;
+}
+
+
+
+
+
+
+
+
+
+// dto/driver-admin-detail-response.dto.ts
+
+class VehicleDto {
+  @ApiProperty({ example: 'Toyota Corolla' })
+  model: string;
+
+  @ApiProperty({ example: 'White' })
+  color: string;
+
+  @ApiProperty({ example: 'AA12345' })
+  plateNumber: string;
+
+  @ApiProperty({ example: 'B-5678' })
+  boardNumber: string;
+
+  @ApiProperty({ example: 4 })
+  seatCount: number;
+
+  @ApiProperty({ example: 2020 })
+  productionYear: number;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../vehicle.jpg' })
+  vehiclePhoto: string;
+}
+
+class DocumentDto {
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../title.jpg' })
+  vehicleTitle: string;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../license.jpg' })
+  driverLicense: string;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../id.jpg' })
+  governmentID: string;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../tax.jpg' })
+  taxClearanceCertificate: string;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../insurance.jpg' })
+  thirdPartyInsurance: string;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../poa.jpg' })
+  powerOfAttorney: string;
+
+  @ApiProperty()
+  createdAt: string;
+
+  @ApiProperty()
+  updatedAt: string;
+}
+
+class PendingUpdatesDto {
+  @ApiPropertyOptional({
+    type: 'object',
+    description: 'Pending profile changes (null if none)',
+    additionalProperties: true,
+    nullable: true,
+  })
+  profile: Record<string, any> | null;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    description: 'Pending vehicle changes (null if none)',
+    additionalProperties: true,
+    nullable: true,
+  })
+  vehicle: Record<string, any> | null;
+}
+
+export class DriverAdminDetailResponseDto {
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  id: string;
+
+  @ApiProperty({ example: 'Abebe Bekele' })
+  fullName: string;
+
+  @ApiProperty({ example: '+251911223344' })
+  phoneNumber: string;
+
+  @ApiProperty({ enum: ['pending', 'approved', 'rejected', 'inactive'] })
+  status: string;
+
+  @ApiProperty({ example: 'DL-987654321' })
+  driverLicenseNumber: string;
+
+  @ApiProperty({ example: '+251977889900', nullable: true })
+  emergencyPhoneNumber: string | null;
+
+  @ApiProperty({ example: 28450.75 })
+  balance: number;
+
+  @ApiProperty({ example: 1520000 })
+  totalEarning: number;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../profile.jpg', nullable: true })
+  photo: string | null;
+
+  @ApiProperty({ example: '2025-01-15T10:30:00+03:00' })
+  createdAt: string;
+
+  @ApiProperty({ example: '2025-01-20T08:15:00+03:00', nullable: true })
+  approvedAt: string | null;
+
+  @ApiProperty({ example: 'Missing insurance document', nullable: true })
+  rejectionReason: string | null;
+
+  @ApiPropertyOptional({ type: VehicleDto, nullable: true })
+  vehicle: VehicleDto | null;
+
+  @ApiProperty({ type: PendingUpdatesDto })
+  pendingUpdates: PendingUpdatesDto;
+
+  @ApiPropertyOptional({ type: DocumentDto, nullable: true })
+  documents: DocumentDto | null;
+}
+
+
+
+
+// dto/driver-profile-pending-response.dto.ts
+
+class CurrentDriverDto {
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  id: string;
+
+  @ApiProperty({ example: 'Abebe Bekele' })
+  fullName: string;
+
+  @ApiProperty({ example: '+251911223344' })
+  phoneNumber: string;
+
+  @ApiProperty({ example: 'DL-123456789' })
+  driverLicenseNumber: string;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../current-photo.jpg', nullable: true })
+  photo: string | null;
+}
+
+class RequestedChangesDto {
+  @ApiProperty({ example: 'Abebe Kebede Bekele' })
+  fullName: string;
+
+  @ApiProperty({ example: '+251911998877' })
+  phoneNumber: string;
+
+  @ApiProperty({ example: 'DL-987654321' })
+  driverLicenseNumber: string;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../new-photo.jpg', nullable: true })
+  photo: string | null;
+}
+
+export class DriverProfilePendingResponseDto {
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId: string;
+
+  @ApiProperty({ type: CurrentDriverDto })
+  current!: CurrentDriverDto;
+
+  @ApiProperty({ type: RequestedChangesDto })
+  requested!: RequestedChangesDto;
+
+  @ApiProperty({ example: '2025-11-17T14:22:10.123Z' })
+  createdAt!: string;
+}
+
+
+
+
+
+
+
+
+
+// dto/driver-vehicle-pending-response.dto.ts
+
+class CurrentVehicleDto {
+  @ApiProperty({ example: 'Toyota Corolla' })
+  model: string;
+
+  @ApiProperty({ example: 'White' })
+  color: string;
+
+  @ApiProperty({ example: 'AA12345' })
+  plateNumber: string;
+
+  @ApiProperty({ example: 'B-5678' })
+  boardNumber: string;
+
+  @ApiProperty({ example: 4 })
+  seatCount: number;
+
+  @ApiProperty({ example: 2019 })
+  productionYear: number;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../current-vehicle.jpg' })
+  vehiclePhoto: string;
+}
+
+class RequestedVehicleDto {
+  @ApiProperty({ example: 'Hyundai Accent' })
+  model: string;
+
+  @ApiProperty({ example: 'Silver' })
+  color: string;
+
+  @ApiProperty({ example: 'BB98765' })
+  plateNumber: string;
+
+  @ApiProperty({ example: 'B-9012' })
+  boardNumber: string;
+
+  @ApiProperty({ example: 4 })
+  seatCount: number;
+
+  @ApiProperty({ example: 2021 })
+  productionYear: number;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../new-vehicle.jpg' })
+  vehiclePhoto: string;
+
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId: string;
+
+  @ApiProperty({ example: '2025-11-18T09:15:30.123Z' })
+  createdAt: string;
+}
+
+export class DriverVehiclePendingResponseDto {
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId: string;
+
+  @ApiPropertyOptional({
+    type: CurrentVehicleDto,
+    description: 'Current approved vehicle (may be null if driver has no vehicle yet)',
+    nullable: true,
+  })
+  current: CurrentVehicleDto | null;
+
+  @ApiProperty({ type: RequestedVehicleDto })
+  requested!: RequestedVehicleDto;
+
+  @ApiProperty({ example: '2025-11-18T09:15:30.123Z' })
+  createdAt!: string;
+}
+
+
+
+
+export class ApproveProfileResponseDto {
+  @ApiProperty({ example: true })
+  ok!: boolean;
+
+  @ApiProperty({ example: 'Driver profile update approved successfully.' })
+  message!: string;
+
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId!: string;
+}
+
+
+
+// dto/reject-profile-response.dto.ts
+
+export class RejectProfileResponseDto {
+  @ApiProperty({ example: true })
+  ok!: boolean;
+
+  @ApiProperty({ example: 'Driver profile update rejected.' })
+  message!: string;
+
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId!: string;
+
+  @ApiProperty({
+    example: 'The provided driver license number belongs to another registered driver.',
+  })
+  rejectionReason!: string;
+}
+
+
+
+
+
+
+
+export class ApproveVehicleResponseDto {
+  @ApiProperty({ example: true })
+  ok!: boolean;
+
+  @ApiProperty({ example: 'Vehicle info update approved successfully.' })
+  message!: string;
+
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId!: string;
+}
+
+
+
+
+
+
+
+
+// dto/reject-vehicle-response.dto.ts
+
+export class RejectVehicleResponseDto {
+  @ApiProperty({ example: true })
+  ok!: boolean;
+
+  @ApiProperty({ example: 'Vehicle update rejected.' })
+  message!: string;
+
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId!: string;
+
+  @ApiProperty({ example: 'Plate number already registered to another vehicle.' })
+  rejectionReason!: string;
+}
+
+
+
+
+// dto/upload-driver-documents-response.dto.ts
+
+class UploadedDocumentsDto {
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../vehicle-title.jpg', nullable: true })
+  vehicleTitle: string | null;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../license.jpg', nullable: true })
+  driverLicense: string | null;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../id.jpg', nullable: true })
+  governmentID: string | null;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../tax.jpg', nullable: true })
+  taxClearanceCertificate: string | null;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../insurance.jpg', nullable: true })
+  thirdPartyInsurance: string | null;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../poa.jpg', nullable: true })
+  powerOfAttorney: string | null;
+}
+
+export class UploadDriverDocumentsResponseDto {
+  @ApiProperty({ example: 'Driver documents uploaded successfully.' })
+  message!: string;
+
+  @ApiProperty({ type: UploadedDocumentsDto })
+  documents!: UploadedDocumentsDto;
+}
+
+
+
+
+
+
+// dto/driver-credit-item.dto.ts
+
+class DriverCreditItemDto {
+  @ApiProperty({ example: 'crd_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  id: string;
+
+  @ApiProperty({ example: 5000.0, description: 'Amount in ETB' })
+  amount: number;
+
+  @ApiProperty({ example: '6037xxxxxxxxxxxx' })
+  recipientAccount: string;
+
+  @ApiProperty({
+    example: 'https://s3.amazonaws.com/.../deposit-slip.jpg',
+    nullable: true,
+  })
+  attachment: string | null;
+
+  @ApiProperty({ example: '2025-11-17T14:30:00.000Z' })
+  depositedAt: string;
+}
+
+class PaginationDto {
+  @ApiProperty({ example: 47 })
+  total: number;
+
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 5 })
+  totalPages: number;
+
+  @ApiProperty({ example: 10 })
+  limit: number;
+}
+
+export class GetDriverCreditsResponseDto {
+  @ApiProperty({ type: PaginationDto })
+  pagination!: PaginationDto;
+
+  @ApiProperty({ type: [DriverCreditItemDto] })
+  credits!: DriverCreditItemDto[];
+}
+
+
+
+
+
+
+
+
+
+// dto/top-up-credit-response.dto.ts
+
+class CreatedCreditDto {
+  @ApiProperty({ example: 'crd_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  id: string;
+
+  @ApiProperty({ example: 25000.0 })
+  amount: number;
+
+  @ApiProperty({ example: '6037998877665544' })
+  recipientAccount: string;
+
+  @ApiProperty({ example: 'https://s3.amazonaws.com/.../deposit-slip.jpg', nullable: true })
+  attachment: string | null;
+
+  @ApiProperty({ example: '2025-11-18T10:30:00.000Z' })
+  depositedAt: string;
+}
+
+export class TopUpCreditResponseDto {
+  @ApiProperty({ example: true })
+  ok!: boolean;
+
+  @ApiProperty({ example: 'Credit top-up successful.' })
+  message!: string;
+
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId!: string;
+
+  @ApiProperty({ type: CreatedCreditDto })
+  credit!: CreatedCreditDto;
+}
+
+
+
+
+
+
+
+
+// dto/driver-penalty-response.dto.ts
+
+class DriverPenaltyItemDto {
+  @ApiProperty({ example: 'pnl_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  id: string;
+
+  @ApiProperty({ example: 'Speeding Violation' })
+  title: string;
+
+  @ApiProperty({ example: 'Exceeded speed limit by 30 km/h in city zone' })
+  description: string;
+
+  @ApiProperty({ example: '2025-11-10T08:00:00.000Z' })
+  startAt: string;
+
+  @ApiProperty({ example: '2025-11-17T08:00:00.000Z', nullable: true })
+  endAt: string | null;
+}
+
+
+export class GetDriverPenaltiesResponseDto {
+  @ApiProperty({ type: [DriverPenaltyItemDto] })
+  penalties!: DriverPenaltyItemDto[];
+
+  @ApiProperty({ type: PaginationDto })
+  pagination!: PaginationDto;
+}
+
+
+
+
+
+
+
+
+class CreatedPenaltyDto {
+  @ApiProperty({ example: 'pnl_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  id: string;
+
+  @ApiProperty({ example: 'drv_...' })
+  driverId: string;
+
+  @ApiProperty({ enum: ['suspension', 'termination'] })
+  type: 'suspension' | 'termination';
+
+  @ApiProperty({ example: 'Repeated Late Pickups' })
+  title: string;
+
+  @ApiProperty({ example: 'Driver was late...' })
+  description: string;
+
+  @ApiProperty({ example: '2025-11-20T00:00:00.000Z' })
+  startAt: string;
+
+  @ApiProperty({ example: '2025-11-27T23:59:59.000Z', nullable: true })
+  endAt: string | null;
+
+  @ApiProperty({ example: '2025-11-18T10:30:00.000Z' })
+  createdAt: string;
+}
+
+export class CreatePenaltyResponseDto {
+  @ApiProperty({ example: true })
+  ok!: boolean;
+
+  @ApiProperty({ example: 'Driver penalized successfully (suspension).' })
+  message!: string;
+
+  @ApiProperty({ type: CreatedPenaltyDto })
+  penalty!: CreatedPenaltyDto;
+}
