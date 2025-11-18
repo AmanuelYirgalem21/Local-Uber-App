@@ -1028,3 +1028,151 @@ export class CreatePenaltyResponseDto {
   @ApiProperty({ type: CreatedPenaltyDto })
   penalty!: CreatedPenaltyDto;
 }
+
+
+
+
+
+
+// dto/pending-driver-item.dto.ts
+
+class VehicleSummaryDto {
+  @ApiProperty({ example: 'Toyota Corolla' })
+  model: string;
+
+  @ApiProperty({ example: 2021 })
+  productionYear: number;
+
+  @ApiProperty({ example: 4 })
+  seatCount: number;
+
+  @ApiProperty({ example: 'AA12345' })
+  plateNumber: string;
+
+  @ApiProperty({ example: 'White' })
+  color: string;
+}
+
+export class PendingDriverItemDto {
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  id: string;
+
+  @ApiProperty({ example: 'Abebe Bekele' })
+  fullName: string;
+
+  @ApiProperty({ example: '+251911223344' })
+  phoneNumber: string;
+
+  @ApiProperty({ enum: ['initialized', 'agreed', 'completed', 'rejected'] })
+  status: string;
+
+  @ApiProperty({ example: 0 })
+  balance: number;
+
+  @ApiPropertyOptional({ type: VehicleSummaryDto, nullable: true })
+  vehicle: VehicleSummaryDto | null;
+}
+
+
+export class PendingDriversResponseDto {
+  @ApiProperty({ type: [PendingDriverItemDto] })
+  drivers!: PendingDriverItemDto[];
+
+  @ApiProperty({ type: PaginationDto })
+  pagination!: PaginationDto;
+}
+
+
+
+
+// dto/reverse-rejection-response.dto.ts
+
+export class ReverseRejectionResponseDto {
+  @ApiProperty({ example: true })
+  ok!: boolean;
+
+  @ApiProperty({ example: 'Driver rejection has been reversed.' })
+  message!: string;
+
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId!: string;
+
+  @ApiProperty({ example: 'completed' })
+  status!: string;
+}
+
+
+
+
+
+
+export class ExportPendingDriversResponseDto {
+  @ApiProperty({
+    example: 'https://s3.amazonaws.com/.../pending-driver-reports-20251118.csv',
+    description: 'Pre-signed URL to download the CSV (expires in 1 hour)',
+  })
+  url!: string;
+}
+
+
+
+
+export class InactiveDriverItemDto {
+  @ApiProperty({ example: 'drv_...' })
+  id: string;
+
+  @ApiProperty({ example: 'Kebede Alemayehu' })
+  fullName: string;
+
+  @ApiProperty({ example: '+251944556677' })
+  phoneNumber: string;
+
+  @ApiProperty({ enum: ['deleted', 'terminated'] })
+  status: 'deleted' | 'terminated';
+
+  @ApiProperty({ example: 12450 })
+  balance: number;
+
+  @ApiPropertyOptional({ type: VehicleSummaryDto, nullable: true })
+  vehicle: VehicleSummaryDto | null;
+}
+
+
+export class InactiveDriversResponseDto {
+  @ApiProperty({ type: [InactiveDriverItemDto] })
+  drivers!: InactiveDriverItemDto[];
+
+  @ApiProperty({ type: PaginationDto })
+  pagination!: PaginationDto;
+}
+
+
+
+
+
+
+export class ExportInactiveDriversResponseDto {
+  @ApiProperty({
+    example: 'https://s3.amazonaws.com/.../inactive-driver-reports-20251118.csv',
+    description: 'Pre-signed download URL (expires in 1 hour)',
+  })
+  url!: string;
+}
+
+
+
+
+
+export class RestoreDriverResponseDto {
+  @ApiProperty({ example: true })
+  ok!: boolean;
+
+  @ApiProperty({ example: 'Driver has been restored from terminated to active.' })
+  message!: string;
+
+  @ApiProperty({ example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  driverId!: string;
+
+  @ApiProperty({ example: 'active' })
+  newStatus!: string;
+}

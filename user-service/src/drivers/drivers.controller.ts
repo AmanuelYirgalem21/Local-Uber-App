@@ -2,7 +2,9 @@ import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query, Post, 
 import { DriversService } from './drivers.service';
 import { agreementSchema, updateProfileSchema, toggleStateSchema, activateCodeSchema, passengerPhoneNumberSchema, submitFeedbackSchema, 
   requestProfileUpdateSchema, onlineDriversAdminQuerySchema, driverAdminQuerySchema, exportDriversQuerySchema, driverIdParamSchema, rejectVehicleRequestSchema, 
-  rejectProfileRequestSchema, driverCreditsQuerySchema, topUpCreditSchema, driverPenaltiesQuerySchema, createPenaltySchema
+  rejectProfileRequestSchema, driverCreditsQuerySchema, topUpCreditSchema, driverPenaltiesQuerySchema, 
+  createPenaltySchema, pendingDriversQuerySchema, exportPendingDriversQuerySchema, inactiveDriversQuerySchema, exportInactiveDriversQuerySchema
+
  } from './schemas/driver-profile-schema';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
 import { z } from 'zod';
@@ -36,14 +38,21 @@ import { AgreeTermsDataDto,
   ApproveProfileResponseDto,
   RejectProfileResponseDto,
   ApproveVehicleResponseDto, RejectVehicleResponseDto,  UploadDriverDocumentsResponseDto,GetDriverCreditsResponseDto, TopUpCreditResponseDto, GetDriverPenaltiesResponseDto,
-  CreatePenaltyResponseDto
-
-
+  CreatePenaltyResponseDto, PendingDriversResponseDto, ReverseRejectionResponseDto, ExportPendingDriversResponseDto, 
+  InactiveDriversResponseDto, ExportInactiveDriversResponseDto, RestoreDriverResponseDto
  } from './responses/drivers-response';
 import { AgreementDto, UpdateProfileDto, ActivateCodeDto, PassengerPhoneNumberDto, toggleStateSchemaDto, SubmitFeedbackDto, RequestProfileUpdateDto, OnlineDriversAdminQueryDto,
-  GetDriversAdminQueryDto, ExportDriversQueryDto, RejectProfileRequestDto, RejectVehicleRequestDto, DriverCreditsQueryDto, TopUpCreditDto, DriverPenaltiesQueryDto, CreatePenaltyDto
+  GetDriversAdminQueryDto, ExportDriversQueryDto, RejectProfileRequestDto, RejectVehicleRequestDto, DriverCreditsQueryDto, TopUpCreditDto, DriverPenaltiesQueryDto, CreatePenaltyDto, 
+  PendingDriversQueryDto, ExportPendingDriversQueryDto, ExportInactiveDriversQueryDto
 
  } from './schemas/driver-profile-schema';
+
+
+
+
+
+
+
 
 
 
@@ -1225,84 +1234,295 @@ async createPenalty(
 
 
 
+  // @Get('pending-drivers')
+  // async getDrivers(
+  //   @Query('status') status?: string,
+  //   @Query('productionYear') productionYear?: string,
+  //   @Query('seatCount') seatCount?: string,
+  //   @Query('page') page = '1',
+  //   @Query('limit') limit = '10',
+  // ) {
+  //   return this.driversService.getPendingDrivers({
+  //     status,
+  //     productionYear: productionYear ? Number(productionYear) : undefined,
+  //     seatCount: seatCount ? Number(seatCount) : undefined,
+  //     page: Number(page),
+  //     limit: Number(limit),
+  //   });
+  // }
+
+
   @Get('pending-drivers')
-  async getDrivers(
-    @Query('status') status?: string,
-    @Query('productionYear') productionYear?: string,
-    @Query('seatCount') seatCount?: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '10',
-  ) {
-    return this.driversService.getPendingDrivers({
-      status,
-      productionYear: productionYear ? Number(productionYear) : undefined,
-      seatCount: seatCount ? Number(seatCount) : undefined,
-      page: Number(page),
-      limit: Number(limit),
-    });
-  }
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Get list of drivers by registration status (Admin only)',
+  description:
+    'Used for reviewing new driver registrations. Supports filtering by status, vehicle year, and seat count.',
+})
+@ApiQuery({
+  name: 'status',
+  required: false,
+  enum: ['initialized', 'agreed', 'completed', 'rejected'],
+  example: 'initialized',
+})
+@ApiQuery({ name: 'productionYear', required: false, type: Number, example: 2022 })
+@ApiQuery({ name: 'seatCount', required: false, type: Number, example: 4 })
+@ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+@ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+
+@ApiSuccessResponse('Pending drivers fetched successfully', PendingDriversResponseDto)
+
+@ApiErrorResponse(400, 'Invalid query parameters')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+
+async getPendingDrivers(
+  @Query(new ZodValidationPipe(pendingDriversQuerySchema))
+  query: PendingDriversQueryDto,
+) {
+  return this.driversService.getPendingDrivers(query);
+}
 
 
-  
+
+
+// @Patch('reverse-rejection/:id')
+// async reverseDriverRejection(@Param('id') driverId: string) {
+//   return this.driversService.reverseDriverRejection(driverId);
+// }
+
+
+
 
 
 @Patch('reverse-rejection/:id')
-async reverseDriverRejection(@Param('id') driverId: string) {
-  return this.driversService.reverseDriverRejection(driverId);
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Reverse a rejected driver (Admin only)',
+  description: 'Changes a rejected driver status back to "completed" and clears rejection reason.',
+})
+@ApiParam({
+  name: 'id',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+  description: 'Driver ID (same as :driverId elsewhere)',
+})
+
+@ApiSuccessResponse('Driver rejection has been reversed', ReverseRejectionResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'Driver not found or not in rejected status')
+
+async reverseDriverRejection(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { id: string },
+) {
+  return this.driversService.reverseDriverRejection(params.id);
 }
 
+
+
+
+
+// @Get('export-pending-drivers')
+// async exportPendingDrivers(
+//   @Query('status') status?: string,
+//   @Query('startDate') startDate?: string,
+//   @Query('endDate') endDate?: string,
+// ) {
+//   return this.driversService.exportPendingDriversToCsv({ status, startDate, endDate });
+// }
 
 
 
 
 @Get('export-pending-drivers')
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Export pending/onboarding drivers report as CSV (Admin only)',
+  description: 'Generates a CSV of drivers filtered by status and registration date range.',
+})
+@ApiQuery({
+  name: 'status',
+  required: false,
+  enum: ['initialized', 'agreed', 'completed', 'rejected'],
+})
+@ApiQuery({ name: 'startDate', required: false, type: String, example: '2025-01-01' })
+@ApiQuery({ name: 'endDate', required: false, type: String, example: '2025-12-31' })
+
+@ApiSuccessResponse('CSV export generated successfully', ExportPendingDriversResponseDto)
+
+@ApiErrorResponse(400, 'Invalid date format. Use YYYY-MM-DD')
+@ApiErrorResponse(400, 'startDate cannot be after endDate')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'No driver records found for the given filters')
+
 async exportPendingDrivers(
-  @Query('status') status?: string,
-  @Query('startDate') startDate?: string,
-  @Query('endDate') endDate?: string,
+  @Query(new ZodValidationPipe(exportPendingDriversQuerySchema))
+  query: ExportPendingDriversQueryDto,
 ) {
-  return this.driversService.exportPendingDriversToCsv({ status, startDate, endDate });
+  return this.driversService.exportPendingDriversToCsv(query);
 }
+
+
+
+
+// @Get('inactive-drivers')
+// async getInactiveDrivers(
+//   @Query('status') status?: string, // optional filter for 'deleted' or 'terminated'
+//   @Query('productionYear') productionYear?: string,
+//   @Query('seatCount') seatCount?: string,
+//   @Query('page') page = '1',
+//   @Query('limit') limit = '10',
+// ) {
+//   return this.driversService.getInactiveDrivers({
+//     status,
+//     productionYear: productionYear ? Number(productionYear) : undefined,
+//     seatCount: seatCount ? Number(seatCount) : undefined,
+//     page: Number(page),
+//     limit: Number(limit),
+//   });
+// }
 
 
 
 
 @Get('inactive-drivers')
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Get list of deleted/terminated drivers (Admin only)',
+  description: 'Used for audit, recovery, or analytics on deactivated drivers.',
+})
+@ApiQuery({
+  name: 'status',
+  required: false,
+  enum: ['deleted', 'terminated'],
+  example: 'terminated',
+})
+@ApiQuery({ name: 'productionYear', required: false, type: Number, example: 2021 })
+@ApiQuery({ name: 'seatCount', required: false, type: Number, example: 4 })
+@ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+@ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+
+@ApiSuccessResponse('Inactive drivers fetched successfully', InactiveDriversResponseDto)
+
+@ApiErrorResponse(400, 'Invalid query parameters')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+
 async getInactiveDrivers(
-  @Query('status') status?: string, // optional filter for 'deleted' or 'terminated'
-  @Query('productionYear') productionYear?: string,
-  @Query('seatCount') seatCount?: string,
-  @Query('page') page = '1',
-  @Query('limit') limit = '10',
+  @Query(new ZodValidationPipe(inactiveDriversQuerySchema))
+  query: ExportInactiveDriversQueryDto,
 ) {
-  return this.driversService.getInactiveDrivers({
-    status,
-    productionYear: productionYear ? Number(productionYear) : undefined,
-    seatCount: seatCount ? Number(seatCount) : undefined,
-    page: Number(page),
-    limit: Number(limit),
-  });
+  return this.driversService.getInactiveDrivers(query);
 }
+
+
+
+
+// @Get('export-inactive-drivers')
+// async exportInactiveDrivers(
+//   @Query('status') status?: 'deleted' | 'terminated',
+//   @Query('startDate') startDate?: string,
+//   @Query('endDate') endDate?: string,
+// ) {
+//   return this.driversService.exportInactiveDriversToCsv({ status, startDate, endDate });
+// }
 
 
 
 
 @Get('export-inactive-drivers')
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Export deleted/terminated drivers report as CSV (Admin only)',
+  description: 'Generates a CSV of deactivated drivers filtered by status and deactivation date range.',
+})
+@ApiQuery({
+  name: 'status',
+  required: false,
+  enum: ['deleted', 'terminated'],
+  example: 'terminated',
+})
+@ApiQuery({ name: 'startDate', required: false, type: String, example: '2025-01-01' })
+@ApiQuery({ name: 'endDate', required: false, type: String, example: '2025-12-31' })
+
+@ApiSuccessResponse('Inactive drivers CSV generated', ExportInactiveDriversResponseDto)
+
+@ApiErrorResponse(400, 'Invalid date format. Use YYYY-MM-DD')
+@ApiErrorResponse(400, 'startDate cannot be after endDate')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'No inactive driver records found')
+
 async exportInactiveDrivers(
-  @Query('status') status?: 'deleted' | 'terminated',
-  @Query('startDate') startDate?: string,
-  @Query('endDate') endDate?: string,
+  @Query(new ZodValidationPipe(exportInactiveDriversQuerySchema))
+  query: ExportInactiveDriversQueryDto,
 ) {
-  return this.driversService.exportInactiveDriversToCsv({ status, startDate, endDate });
+  return this.driversService.exportInactiveDriversToCsv(query);
 }
 
 
 
+
+// @Patch('restore-driver/:driverId')
+// async restoreDriver(@Param('driverId') driverId: string) {
+//   return this.driversService.restoreDriver(driverId);
+// }
 
 @Patch('restore-driver/:driverId')
-async restoreDriver(@Param('driverId') driverId: string) {
-  return this.driversService.restoreDriver(driverId);
+@UseGuards(JwtAuthGuard)
+@ApiOperation({
+  summary: 'Restore a deleted/terminated driver (Admin only)',
+  description: 'Reactivates a previously deactivated driver and sets status to "active".',
+})
+@ApiParam({
+  name: 'driverId',
+  type: String,
+  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+  description: 'Driver ID with drv_ prefix',
+})
+
+@ApiSuccessResponse('Driver restored successfully', RestoreDriverResponseDto)
+
+@ApiErrorResponse(400, 'Invalid driver ID format')
+@ApiErrorResponse(400, 'Driver is not inactive and cannot be restored')
+@ApiErrorResponse(401, 'Unauthorized')
+@ApiErrorResponse(403, 'Forbidden - Admin only')
+@ApiErrorResponse(404, 'Driver not found')
+
+async restoreDriver(
+  @Param(new ZodValidationPipe(driverIdParamSchema))
+  params: { driverId: string },
+) {
+  return this.driversService.restoreDriver(params.driverId);
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   // @Get('send-hi')
   // async sendHi() {

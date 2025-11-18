@@ -538,3 +538,219 @@ export class CreatePenaltyDto extends createZodDto(createPenaltySchema) {
   })
   endAt?: Date | null;
 }
+
+
+
+
+
+
+
+
+
+
+
+// schemas/pending-drivers-query.schema.ts
+
+export const pendingDriversQuerySchema = z.object({
+  status: z
+    .enum(['initialized', 'agreed', 'completed', 'rejected'], {
+      message:
+        'Status must be one of: initialized, agreed, completed, rejected',
+    })
+    .optional(),
+
+  productionYear: z.coerce
+    .number()
+    .int()
+    .min(1990)
+    .max(new Date().getFullYear() + 1)
+    .optional(),
+
+  seatCount: z.coerce
+    .number()
+    .int()
+    .min(2)
+    .max(100)
+    .optional(),
+
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+});
+
+
+
+export class PendingDriversQueryDto extends createZodDto(pendingDriversQuerySchema) {
+  @ApiPropertyOptional({
+    enum: ['initialized', 'agreed', 'completed', 'rejected'],
+    example: 'initialized',
+    description: 'Filter by driver registration status',
+  })
+  // status!: string;
+
+  @ApiPropertyOptional({
+    type: Number,
+    example: 2022,
+    minimum: 1990,
+    description: 'Filter by vehicle production year',
+  })
+  productionYear?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    example: 4,
+    minimum: 2,
+    description: 'Filter by vehicle seat count',
+  })
+  seatCount?: number;
+
+  @ApiPropertyOptional({ type: Number, minimum: 1, default: 1, example: 1 })
+  page!: number;
+
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 100, default: 10, example: 10 })
+  limit!: number;
+}
+
+
+
+
+
+
+
+
+
+
+
+export const exportPendingDriversQuerySchema = z.object({
+  status: z
+    .enum(['initialized', 'agreed', 'completed', 'rejected'], {
+      message:
+        'Status must be one of: initialized, agreed, completed, rejected',
+    })
+    .optional(),
+
+  startDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'startDate must be YYYY-MM-DD')
+    .transform(val => `${val}T00:00:00+03:00`)
+    .optional(),
+
+  endDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'endDate must be YYYY-MM-DD')
+    .transform(val => `${val}T23:59:59+03:00`)
+    .optional(),
+}).refine(
+  data => !data.startDate || !data.endDate || new Date(data.startDate) <= new Date(data.endDate),
+  {
+    message: 'startDate cannot be after endDate',
+    path: ['startDate'],
+  }
+);
+
+
+
+export class ExportPendingDriversQueryDto extends createZodDto(exportPendingDriversQuerySchema) {
+  @ApiPropertyOptional({
+    enum: ['initialized', 'agreed', 'completed', 'rejected'],
+    example: 'initialized',
+  })
+  //status?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '2025-01-01',
+    description: 'Filter from date (inclusive, YYYY-MM-DD)',
+  })
+  startDate?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '2025-12-31',
+    description: 'Filter to date (inclusive, YYYY-MM-DD)',
+  })
+  endDate?: string;
+}
+
+
+
+
+// schemas/inactive-drivers-query.schema.ts
+
+export const inactiveDriversQuerySchema = z.object({
+  status: z
+    .enum(['deleted', 'terminated'], {
+      message: 'Status must be "deleted" or "terminated"',
+    })
+    .optional(),
+
+  productionYear: z.coerce
+    .number()
+    .int()
+    .min(1990)
+    .max(new Date().getFullYear() + 1)
+    .optional(),
+
+  seatCount: z.coerce
+    .number()
+    .int()
+    .min(2)
+    .max(100)
+    .optional(),
+
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+});
+
+
+
+// schemas/export-inactive-drivers-query.schema.ts
+
+export const exportInactiveDriversQuerySchema = z.object({
+  status: z
+    .enum(['deleted', 'terminated'], {
+      message: 'Status must be "deleted" or "terminated"',
+    })
+    .optional(),
+
+  startDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'startDate must be YYYY-MM-DD')
+    .transform(val => `${val}T00:00:00+03:00`)
+    .optional(),
+
+  endDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'endDate must be YYYY-MM-DD')
+    .transform(val => `${val}T23:59:59+03:00`)
+    .optional(),
+}).refine(
+  data => !data.startDate || !data.endDate || new Date(data.startDate) <= new Date(data.endDate),
+  {
+    message: 'startDate cannot be after endDate',
+    path: ['startDate'],
+  }
+);
+
+
+export class ExportInactiveDriversQueryDto extends createZodDto(exportInactiveDriversQuerySchema) {
+  @ApiPropertyOptional({
+    enum: ['deleted', 'terminated'],
+    example: 'terminated',
+    description: 'Filter by deactivation reason',
+  })
+  status?: 'deleted' | 'terminated';
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '2025-01-01',
+    description: 'Filter from deactivation date (inclusive)',
+  })
+  startDate?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '2025-12-31',
+    description: 'Filter to deactivation date (inclusive)',
+  })
+  endDate?: string;
+}
