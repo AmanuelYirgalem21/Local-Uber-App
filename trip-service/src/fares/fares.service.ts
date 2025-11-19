@@ -20,12 +20,12 @@ export class FaresService {
         });
         
         if (holiday) {
-            return await this.prisma.fares.findFirst({
+            return await this.prisma.rates.findFirst({
                 where: { type: 'holiday' },
             });
         }
         
-        const fares = await this.prisma.fares.findMany({
+        const fares = await this.prisma.rates.findMany({
             where: {
                 OR: [{ type: 'regular' }, { type: 'night' }],
             },
