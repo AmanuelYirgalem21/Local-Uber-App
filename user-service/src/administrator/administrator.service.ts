@@ -272,6 +272,10 @@ async updateAdmin(id: string, body: any) {
   }
 
 
+
+
+  
+
 async restoreAdmin(id: string) {
   const admin = await this.prisma.adminProfile.findUnique({ where: { id } });
 
