@@ -1198,38 +1198,50 @@ async getDriverPenalties(
   //   return this.driversService.createPenalty(driverId, body);
   // }
 
-@Post('penalize/:driverId')
-@UseGuards(JwtAuthGuard)
-@ApiOperation({
-  summary: 'Penalize driver: Suspend or Terminate (Admin only)',
-  description: 'Creates a suspension (temporary) or termination (permanent) penalty.',
-})
-@ApiParam({
-  name: 'driverId',
-  type: String,
-  example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
-})
-@ApiBody({ type: CreatePenaltyDto })
 
-@ApiSuccessResponse('Driver penalized successfully', CreatePenaltyResponseDto)
 
-@ApiErrorResponse(400, 'Invalid driver ID format')
-@ApiErrorResponse(400, 'Suspension must include an end date')
-@ApiErrorResponse(400, 'Start date cannot be in the past')
-@ApiErrorResponse(401, 'Unauthorized')
-@ApiErrorResponse(403, 'Forbidden - Admin only')
-@ApiErrorResponse(404, 'Driver not found')
+  //////////////////
 
-async createPenalty(
-  @Param(new ZodValidationPipe(driverIdParamSchema))
-  params: { driverId: string },
 
-  @Body(new ZodValidationPipe(createPenaltySchema))
-  body: CreatePenaltyDto,
-) {
-  return this.driversService.createPenalty(params.driverId, body);
-}
 
+// @Post('penalize/:driverId')
+// @UseGuards(JwtAuthGuard)
+// @ApiOperation({
+//   summary: 'Penalize driver: Suspend or Terminate (Admin only)',
+//   description: 'Creates a suspension (temporary) or termination (permanent) penalty.',
+// })
+// @ApiParam({
+//   name: 'driverId',
+//   type: String,
+//   example: 'drv_3fa85f64-5717-4562-b3fc-2c963f66afa6',
+// })
+// @ApiBody({ type: CreatePenaltyDto })
+
+// @ApiSuccessResponse('Driver penalized successfully', CreatePenaltyResponseDto)
+
+// @ApiErrorResponse(400, 'Invalid driver ID format')
+// @ApiErrorResponse(400, 'Suspension must include an end date')
+// @ApiErrorResponse(400, 'Start date cannot be in the past')
+// @ApiErrorResponse(401, 'Unauthorized')
+// @ApiErrorResponse(403, 'Forbidden - Admin only')
+// @ApiErrorResponse(404, 'Driver not found')
+
+// async createPenalty(
+//   @Param(new ZodValidationPipe(driverIdParamSchema))
+//   params: { driverId: string },
+
+//   @Body(new ZodValidationPipe(createPenaltySchema))
+//   body: CreatePenaltyDto,
+// ) {
+//   const safeBody = {
+//   ...body,
+//   endAt: body.endAt ?? undefined, // convert null -> undefined
+// };
+//   return this.driversService.createPenalty(params.driverId, safeBody);
+// }
+
+
+//////////////////////////////////
 
 
 

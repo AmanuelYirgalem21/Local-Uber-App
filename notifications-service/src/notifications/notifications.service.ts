@@ -23,6 +23,10 @@ export class NotificationsService {
         };
     }
 
+
+
+
+
       async getDriverNotifications(driverId: string) {
     const notifications = await this.prisma.notification.findMany({
       orderBy: { createdAt: 'desc' },
@@ -142,6 +146,11 @@ async getNotificationById(id: string) {
 }
 
 
+
+
+
+
+
 async getTargetedNotificationDrivers(
   notificationId: string,
   search?: string,
@@ -204,6 +213,9 @@ async getTargetedNotificationDrivers(
     drivers,
   };
 }
+
+
+
 
 
 async deleteNotificationAdmin(id: string) {

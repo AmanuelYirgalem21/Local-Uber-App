@@ -475,31 +475,100 @@ export class DriverPenaltiesQueryDto extends createZodDto(driverPenaltiesQuerySc
 
 // schemas/create-penalty.schema.ts
 
+// export const createPenaltySchema = z.object({
+//   type: z.enum(['suspension', 'termination'], {
+//     message: 'Type must be "suspension" or "termination"',
+//   }),
+
+//   title: z
+//     .string()
+//     .min(5, 'Title too short')
+//     .max(100, 'Title too long'),
+
+//   description: z
+//     .string()
+//     .min(10, 'Description must be at least 10 characters')
+//     .max(1000, 'Description too long'),
+
+//   startAt: z.coerce
+//     .date()
+//     .refine(
+//       (date) => date.getTime() >= new Date().setHours(0, 0, 0, 0),
+//       { message: 'Start date cannot be in the past' },
+//     ),
+
+//   endAt: z.coerce.date().optional().nullable(),
+// })
+//   // Suspension requires end date
+//   .refine(
+//     (data) => data.type !== 'suspension' || !!data.endAt,
+//     {
+//       message: 'Suspension must include an end date',
+//       path: ['endAt'],
+//     },
+//   )
+//   // End date must be >= start date if provided
+//   .refine(
+//     (data) => !data.endAt || data.endAt.getTime() >= data.startAt.getTime(),
+//     {
+//       message: 'End date cannot be before start date',
+//       path: ['endAt'],
+//     },
+//   );
+
+
+
+// export class CreatePenaltyDto extends createZodDto(createPenaltySchema) {
+//   @ApiProperty({ enum: ['suspension', 'termination'], example: 'suspension' })
+//   type!: 'suspension' | 'termination';
+
+//   @ApiProperty({ example: 'Repeated Late Pickups' })
+//   title!: string;
+
+//   @ApiProperty({ example: 'Driver was late for 5+ rides in the past week despite warnings.' })
+//   description!: string;
+
+//   @ApiProperty({ example: '2025-11-20T00:00:00.000Z' })
+//   startAt!: Date;
+
+//   @ApiProperty({
+//     example: '2025-11-27T23:59:59.000Z',
+//     description: 'Required for suspension. Not applicable for termination.',
+//     nullable: true,
+//   })
+//   endAt?: Date | null;
+// }
+
+
+
+
 export const createPenaltySchema = z.object({
   type: z.enum(['suspension', 'termination'], {
     message: 'Type must be "suspension" or "termination"',
   }),
 
-  title: z
-    .string()
-    .min(5, 'Title too short')
-    .max(100, 'Title too long'),
+  title: z.string().min(5, 'Title too short').max(100, 'Title too long'),
 
   description: z
     .string()
     .min(10, 'Description must be at least 10 characters')
     .max(1000, 'Description too long'),
 
-  startAt: z.coerce
-    .date()
+  // ISO string instead of z.date()
+  startAt: z
+    .string()
+    .datetime()
     .refine(
-      (date) => date.getTime() >= new Date().setHours(0, 0, 0, 0),
+      (val) => {
+        const date = new Date(val);
+        return date.getTime() >= new Date().setHours(0, 0, 0, 0);
+      },
       { message: 'Start date cannot be in the past' },
     ),
 
-  endAt: z.coerce.date().optional().nullable(),
+  endAt: z.string().datetime().optional().nullable(),
 })
-  // Suspension requires end date
+  // Suspension must have end date
   .refine(
     (data) => data.type !== 'suspension' || !!data.endAt,
     {
@@ -507,9 +576,11 @@ export const createPenaltySchema = z.object({
       path: ['endAt'],
     },
   )
-  // End date must be >= start date if provided
+  // endAt must be >= startAt
   .refine(
-    (data) => !data.endAt || data.endAt.getTime() >= data.startAt.getTime(),
+    (data) =>
+      !data.endAt ||
+      new Date(data.endAt).getTime() >= new Date(data.startAt).getTime(),
     {
       message: 'End date cannot be before start date',
       path: ['endAt'],
@@ -518,30 +589,36 @@ export const createPenaltySchema = z.object({
 
 
 
+
+
 export class CreatePenaltyDto extends createZodDto(createPenaltySchema) {
-  @ApiProperty({ enum: ['suspension', 'termination'], example: 'suspension' })
+  @ApiProperty({
+    enum: ['suspension', 'termination'],
+    example: 'suspension',
+  })
   type!: 'suspension' | 'termination';
 
   @ApiProperty({ example: 'Repeated Late Pickups' })
   title!: string;
 
-  @ApiProperty({ example: 'Driver was late for 5+ rides in the past week despite warnings.' })
+  @ApiProperty({
+    example: 'Driver was late for 5+ rides in the past week despite warnings.',
+  })
   description!: string;
 
-  @ApiProperty({ example: '2025-11-20T00:00:00.000Z' })
-  startAt!: Date;
-
   @ApiProperty({
-    example: '2025-11-27T23:59:59.000Z',
-    description: 'Required for suspension. Not applicable for termination.',
+    example: '2025-12-10T00:00:00.000Z',
+    description: 'ISO Date string (required)',
+  })
+  startAt!: string;
+
+  @ApiPropertyOptional({
+    example: '2025-12-15T23:59:59.000Z',
+    description: 'ISO Date string (required for suspension)',
     nullable: true,
   })
-  endAt?: Date | null;
+  endAt!: string | null | undefined;
 }
-
-
-
-
 
 
 

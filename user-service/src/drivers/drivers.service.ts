@@ -1359,58 +1359,58 @@ const driverDocuments = await this.prisma.driverDocuments.upsert({
 
 
 
-   async createPenalty(
-    driverId: string,
-    {
-      type,
-      title,
-      description,
-      startAt,
-      endAt,
-    }: {
-      type: 'suspension' | 'termination';
-      title: string;
-      description: string;
-      startAt: Date;
-      endAt?: Date;
-    },
-  ) {
-    // ✅ Ensure driver exists
-    const driver = await this.prisma.driverInfo.findUnique({ where: { id: driverId } });
-    if (!driver) throw new NotFoundException('Driver not found.');
+  //  async createPenalty(
+  //   driverId: string,
+  //   {
+  //     type,
+  //     title,
+  //     description,
+  //     startAt,
+  //     endAt,
+  //   }: {
+  //     type: 'suspension' | 'termination';
+  //     title: string;
+  //     description: string;
+  //     startAt: Date;
+  //     endAt?: Date;
+  //   },
+  // ) {
+  //   // ✅ Ensure driver exists
+  //   const driver = await this.prisma.driverInfo.findUnique({ where: { id: driverId } });
+  //   if (!driver) throw new NotFoundException('Driver not found.');
 
-    // ✅ Validate that `endAt` is provided for suspension
-    if (type === 'suspension' && !endAt) {
-      throw new BadRequestException('Suspension must include an end date.');
-    }
+  //   // ✅ Validate that `endAt` is provided for suspension
+  //   if (type === 'suspension' && !endAt) {
+  //     throw new BadRequestException('Suspension must include an end date.');
+  //   }
 
-    const penalty = await this.prisma.penalty.create({
-      data: {
-        driverId,
-        type,
-        title,
-        description,
-        startAt,
-        endAt: endAt ?? null,
-      },
-      select: {
-        id: true,
-        driverId: true,
-        type: true,
-        title: true,
-        description: true,
-        startAt: true,
-        endAt: true,
-        createdAt: true,
-      },
-    });
+  //   const penalty = await this.prisma.penalty.create({
+  //     data: {
+  //       driverId,
+  //       type,
+  //       title,
+  //       description,
+  //       startAt,
+  //       endAt: endAt ?? null,
+  //     },
+  //     select: {
+  //       id: true,
+  //       driverId: true,
+  //       type: true,
+  //       title: true,
+  //       description: true,
+  //       startAt: true,
+  //       endAt: true,
+  //       createdAt: true,
+  //     },
+  //   });
 
-    return {
-      ok: true,
-      message: `Driver penalized successfully (${type}).`,
-      penalty,
-    };
-  }
+  //   return {
+  //     ok: true,
+  //     message: `Driver penalized successfully (${type}).`,
+  //     penalty,
+  //   };
+  // }
 
 
 
