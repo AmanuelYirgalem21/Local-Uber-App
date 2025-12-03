@@ -2,6 +2,8 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+
 
 // Top of main.ts
 process.on('uncaughtException', (err) => {
@@ -26,6 +28,16 @@ async function bootstrap() {
       queueOptions: { durable: true },
     },
   });
+
+      // ----- SWAGGER SETUP HERE -----
+  const config = new DocumentBuilder()
+    .setTitle('Trip Service API')
+    .setDescription('API documentation for User Service')
+    .setVersion('1.0')
+    .build();
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('api', app, document); // available at /api
+
   await app.startAllMicroservices();
   await app.listen(process.env.PORT ?? 3010);
 

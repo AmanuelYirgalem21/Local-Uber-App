@@ -1,4 +1,4 @@
-import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query, Post, Param, User } from '@nestjs/common';
+import { Controller, Body, Patch, UseGuards, Request, Delete, Get, Query, Post, Param } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
 import { ZodValidationPipe } from 'src/common/pipes/zod-validation.pipe';
 import { z } from 'zod';
@@ -71,7 +71,7 @@ async getLatestNotification() {
 @ApiErrorResponse(401, 'Unauthorized')
 @ApiErrorResponse(403, 'Forbidden - Account not active')
 
-async getDriverNotifications(@User('id') driverId: string) {
+async getDriverNotifications(@Param('id') driverId: string) {
   return this.notificationsService.getDriverNotifications(driverId);
 }
 
@@ -108,7 +108,7 @@ async getDriverNotifications(@User('id') driverId: string) {
 @ApiErrorResponse(404, 'Notification not found')
 
 async deleteNotification(
-  @User('id') driverId: string,
+  @Param('id') driverId: string,
   @Param('id') notificationId: string,
 ) {
   return this.notificationsService.deleteNotification(driverId, notificationId);
