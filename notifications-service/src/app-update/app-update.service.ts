@@ -118,80 +118,236 @@ async getAppUpdates(params: {
 }
 
 
-  async exportAppUpdatesToCsv(params: { type?: string; startDate?: string; endDate?: string }) {
-    const { type, startDate, endDate } = params;
+  // async exportAppUpdatesToCsv(params: { type?: string; startDate?: string; endDate?: string }) {
+  //   const { type, startDate, endDate } = params;
 
-    const validTypes = ['major', 'minor', 'patch', 'all'];
-    const selectedTypes =
-      type && type !== 'all' ? type.split(',').map((t) => t.trim()) : [];
+  //   const validTypes = ['major', 'minor', 'patch', 'all'];
+  //   const selectedTypes =
+  //     type && type !== 'all' ? type.split(',').map((t) => t.trim()) : [];
 
-    if (
-      type &&
-      !selectedTypes.every((t) => validTypes.includes(t)) &&
-      type !== 'all'
-    ) {
-      throw new BadRequestException(
-        `Invalid type. Must be one of: ${validTypes.join(', ')}`,
-      );
-    }
+  //   if (
+  //     type &&
+  //     !selectedTypes.every((t) => validTypes.includes(t)) &&
+  //     type !== 'all'
+  //   ) {
+  //     throw new BadRequestException(
+  //       `Invalid type. Must be one of: ${validTypes.join(', ')}`,
+  //     );
+  //   }
 
-    // 🔍 Build WHERE clause dynamically
-    const whereClauses: string[] = [];
+  //   // 🔍 Build WHERE clause dynamically
+  //   const whereClauses: string[] = [];
 
-    if (selectedTypes.length) {
-      const formattedTypes = selectedTypes.map((t) => `'${t}'`).join(',');
-      whereClauses.push(`a."type" IN (${formattedTypes})`);
-    }
+  //   if (selectedTypes.length) {
+  //     const formattedTypes = selectedTypes.map((t) => `'${t}'`).join(',');
+  //     whereClauses.push(`a."type" IN (${formattedTypes})`);
+  //   }
 
-    if (startDate && endDate) {
-      whereClauses.push(`a."createdAt" BETWEEN '${startDate}' AND '${endDate}'`);
-    } else if (startDate) {
-      whereClauses.push(`a."createdAt" >= '${startDate}'`);
-    } else if (endDate) {
-      whereClauses.push(`a."createdAt" <= '${endDate}'`);
-    }
+  //   if (startDate && endDate) {
+  //     whereClauses.push(`a."createdAt" BETWEEN '${startDate}' AND '${endDate}'`);
+  //   } else if (startDate) {
+  //     whereClauses.push(`a."createdAt" >= '${startDate}'`);
+  //   } else if (endDate) {
+  //     whereClauses.push(`a."createdAt" <= '${endDate}'`);
+  //   }
 
-    const whereClause = whereClauses.length
-      ? `WHERE ${whereClauses.join(' AND ')}`
-      : '';
+  //   const whereClause = whereClauses.length
+  //     ? `WHERE ${whereClauses.join(' AND ')}`
+  //     : '';
 
-    // 🧠 Query from AppNotification table
-    const updates = await this.prisma.$queryRawUnsafe(`
-        SELECT
-            a."type",
-            a."version",
-            a."title",
-            a."createdAt"
-    FROM "AppNotification" a
-    ${whereClause}
-    ORDER BY a."createdAt" ASC;
-    `);
+  //   // 🧠 Query from AppNotification table
+  //   const updates = await this.prisma.$queryRawUnsafe(`
+  //       SELECT
+  //           a."type",
+  //           a."version",
+  //           a."title",
+  //           a."createdAt"
+  //   FROM "AppNotification" a
+  //   ${whereClause}
+  //   ORDER BY a."createdAt" ASC;
+  //   `);
 
 
-    if (!updates.length) {
-      throw new NotFoundException('No app updates found for the given filters.');
-    }
+  //   if (!updates.length) {
+  //     throw new NotFoundException('No app updates found for the given filters.');
+  //   }
 
-    // 🗂️ Define CSV headers
-    const headers = [
-      { id: 'type', title: 'Type' },
-      { id: 'version', title: 'Version' },
-      { id: 'title', title: 'Title' },
-      { id: 'createdAt', title: 'Created At' },
-    ];
+  //   // 🗂️ Define CSV headers
+  //   const headers = [
+  //     { id: 'type', title: 'Type' },
+  //     { id: 'version', title: 'Version' },
+  //     { id: 'title', title: 'Title' },
+  //     { id: 'createdAt', title: 'Created At' },
+  //   ];
 
-    // ☁️ Upload CSV to S3
-    const fileUrl = await this.awsCsvService.uploadCsv(
-      headers,
-      updates.map((u) => ({
-        ...u,
-        createdAt: new Date(u.createdAt).toISOString().replace('T', ' ').slice(0, 19),
-      })),
-      'app-update-reports',
+  //   // ☁️ Upload CSV to S3
+  //   const fileUrl = await this.awsCsvService.uploadCsv(
+  //     headers,
+  //     updates.map((u) => ({
+  //       ...u,
+  //       createdAt: new Date(u.createdAt).toISOString().replace('T', ' ').slice(0, 19),
+  //     })),
+  //     'app-update-reports',
+  //   );
+
+  //   return { url: fileUrl };
+  // }
+
+
+async exportAppUpdatesToCsv(params: { type?: string; startDate?: string; endDate?: string }) {
+  const { type, startDate, endDate } = params;
+
+  const validTypes = ['major', 'minor', 'patch', 'all'];
+  const selectedTypes =
+    type && type !== 'all' ? type.split(',').map((t) => t.trim()) : [];
+
+  if (
+    type &&
+    !selectedTypes.every((t) => validTypes.includes(t)) &&
+    type !== 'all'
+  ) {
+    throw new BadRequestException(
+      `Invalid type. Must be one of: ${validTypes.join(', ')}`,
     );
-
-    return { url: fileUrl };
   }
+
+  // 🔍 Build WHERE clause dynamically
+  const whereClauses: string[] = [];
+
+  if (selectedTypes.length) {
+    const formattedTypes = selectedTypes.map((t) => `'${t}'`).join(',');
+    whereClauses.push(`a."type" IN (${formattedTypes})`);
+  }
+
+  if (startDate && endDate) {
+    whereClauses.push(`a."createdAt" BETWEEN '${startDate}' AND '${endDate}'`);
+  } else if (startDate) {
+    whereClauses.push(`a."createdAt" >= '${startDate}'`);
+  } else if (endDate) {
+    whereClauses.push(`a."createdAt" <= '${endDate}'`);
+  }
+
+  const whereClause = whereClauses.length
+    ? `WHERE ${whereClauses.join(' AND ')}`
+    : '';
+
+  // ✅ Cast result inline without creating a separate type
+  const updates = (await this.prisma.$queryRawUnsafe(`
+      SELECT
+          a."type",
+          a."version",
+          a."title",
+          a."createdAt"
+      FROM "AppNotification" a
+      ${whereClause}
+      ORDER BY a."createdAt" ASC;
+  `)) as { type: string; version: string; title: string; createdAt: string }[];
+
+  if (!updates.length) {
+    throw new NotFoundException('No app updates found for the given filters.');
+  }
+
+  // CSV headers
+  const headers = [
+    { id: 'type', title: 'Type' },
+    { id: 'version', title: 'Version' },
+    { id: 'title', title: 'Title' },
+    { id: 'createdAt', title: 'Created At' },
+  ];
+
+  // Format createdAt to readable strings
+  const formattedData = updates.map((u) => ({
+    ...u,
+    createdAt: new Date(u.createdAt).toISOString().replace('T', ' ').slice(0, 19),
+  }));
+
+  // Upload to S3
+  const fileUrl = await this.awsCsvService.uploadCsv(
+    headers,
+    formattedData,
+    'app-update-reports',
+  );
+
+  return { url: fileUrl };
+}
+
+
+//   async exportAppUpdatesToCsv(params: { type?: string; startDate?: string; endDate?: string }) {
+//   const { type, startDate, endDate } = params;
+
+//   const validTypes = ['major', 'minor', 'patch', 'all'];
+//   const selectedTypes =
+//     type && type !== 'all' ? type.split(',').map((t) => t.trim()) : [];
+
+//   if (
+//     type &&
+//     !selectedTypes.every((t) => validTypes.includes(t)) &&
+//     type !== 'all'
+//   ) {
+//     throw new BadRequestException(
+//       `Invalid type. Must be one of: ${validTypes.join(', ')}`,
+//     );
+//   }
+
+//   // 🔍 Build WHERE clause dynamically
+//   const whereClauses: string[] = [];
+
+//   if (selectedTypes.length) {
+//     const formattedTypes = selectedTypes.map((t) => `'${t}'`).join(',');
+//     whereClauses.push(`a."type" IN (${formattedTypes})`);
+//   }
+
+//   if (startDate && endDate) {
+//     whereClauses.push(`a."createdAt" BETWEEN '${startDate}' AND '${endDate}'`);
+//   } else if (startDate) {
+//     whereClauses.push(`a."createdAt" >= '${startDate}'`);
+//   } else if (endDate) {
+//     whereClauses.push(`a."createdAt" <= '${endDate}'`);
+//   }
+
+//   const whereClause = whereClauses.length
+//     ? `WHERE ${whereClauses.join(' AND ')}`
+//     : '';
+
+//   // Run query — using <any> to avoid TS "unknown" error
+//   const updates = await this.prisma.$queryRawUnsafe<any>(`
+//       SELECT
+//           a."type",
+//           a."version",
+//           a."title",
+//           a."createdAt"
+//       FROM "AppNotification" a
+//       ${whereClause}
+//       ORDER BY a."createdAt" ASC;
+//   `);
+
+//   if (!updates.length) {
+//     throw new NotFoundException('No app updates found for the given filters.');
+//   }
+
+//   // CSV headers
+//   const headers = [
+//     { id: 'type', title: 'Type' },
+//     { id: 'version', title: 'Version' },
+//     { id: 'title', title: 'Title' },
+//     { id: 'createdAt', title: 'Created At' },
+//   ];
+
+//   // Format createdAt to readable strings
+//   const formattedData = updates.map((u) => ({
+//     ...u,
+//     createdAt: new Date(u.createdAt).toISOString().replace('T', ' ').slice(0, 19),
+//   }));
+
+//   // Upload to S3
+//   const fileUrl = await this.awsCsvService.uploadCsv(
+//     headers,
+//     formattedData,
+//     'app-update-reports',
+//   );
+
+//   return { url: fileUrl };
+// }
 
 
 
@@ -222,6 +378,36 @@ async getAppUpdates(params: {
 // }
 
 
+// async getAppUpdateById(id: string) {
+//   // Fetch the update by ID first
+//   const update = await this.prisma.appNotification.findUnique({
+//     where: { id },
+//     select: { version: true, createdAt: true },
+//   });
+
+//   if (!update) {
+//     throw new NotFoundException(`App update with ID ${id} not found.`);
+//   }
+
+//   // Fetch the previous version (created before this update)
+//   const previousUpdate = await this.prisma.appNotification.findFirst({
+//     where: {
+//       createdAt: { lt: update.createdAt },
+//     },
+//     select: { version: true },
+//     orderBy: { createdAt: 'desc' },
+//   });
+
+//   const data = [update];
+//   if (previousUpdate) data.push(previousUpdate);
+
+//   return {
+//     ok: true,
+//     data,
+//   };
+// }
+
+
 async getAppUpdateById(id: string) {
   // Fetch the update by ID first
   const update = await this.prisma.appNotification.findUnique({
@@ -233,12 +419,12 @@ async getAppUpdateById(id: string) {
     throw new NotFoundException(`App update with ID ${id} not found.`);
   }
 
-  // Fetch the previous version (created before this update)
+  // Fetch the previous version (must match return structure)
   const previousUpdate = await this.prisma.appNotification.findFirst({
     where: {
       createdAt: { lt: update.createdAt },
     },
-    select: { version: true },
+    select: { version: true, createdAt: true }, // ✅ FIX: added createdAt
     orderBy: { createdAt: 'desc' },
   });
 
@@ -250,6 +436,7 @@ async getAppUpdateById(id: string) {
     data,
   };
 }
+
 
 
 async deleteAppUpdate(id: string) {

@@ -172,11 +172,13 @@ async getTargetedNotificationDrivers(
   }
 
   // Parse driverIds JSON
-  const driverIds: string[] = notification.driverIds || [];
+// Ensure driverIds is an array of strings
+  let driverIds: string[] = [];
 
-  if (!driverIds.length) {
-    return { total: 0, page, totalPages: 0, drivers: [] };
+  if (Array.isArray(notification.driverIds)) {
+    driverIds = notification.driverIds.filter((id): id is string => typeof id === 'string');
   }
+
 
   const offset = (page - 1) * limit;
 
@@ -201,7 +203,6 @@ async getTargetedNotificationDrivers(
         fullName: true,
         status: true,
       },
-      orderBy: { fullName: 'asc' },
     }),
     this.prisma.driverCopy.count({ where }),
   ]);
@@ -278,6 +279,9 @@ async deleteNotificationAdmin(id: string) {
 //   };
 // }
 
+
+
+
 async createNotification(body: {
   title: string;
   summery: string;
@@ -291,7 +295,7 @@ async createNotification(body: {
     throw new BadRequestException('Missing required fields');
   }
 
-  if (type === 'targeted' && (!driverIds || !Array.isArray(driverIds) || driverIds.length === 0)) {
+  if (type === 'targeted' && (!driverIds || driverIds.length === 0)) {
     throw new BadRequestException('Driver IDs are required for targeted notifications');
   }
 
@@ -302,8 +306,8 @@ async createNotification(body: {
       summery,
       content,
       type,
-      driverIds: type === 'targeted' ? driverIds : null,
-      deletedDriverIds: type === 'general' ? [] : null,
+      driverIds: type === 'targeted' ? driverIds : [], // must be array, not null
+      deletedDriverIds: type === 'general' ? [] : [], // must be array, not null
     },
   });
 
@@ -312,7 +316,7 @@ async createNotification(body: {
     title,
     summery,
     content,
-    screen: 'notification', // optional for app navigation
+    screen: 'notification', 
     notificationId: notification.id,
   };
 
@@ -321,14 +325,14 @@ async createNotification(body: {
       // Send to topic 'all-drivers'
       await FirebaseService.sendToTopic('all-drivers', title, summery, dataPayload);
     } else if (type === 'targeted') {
-      // Fetch drivers' deviceTokens
+      // Fetch drivers' deviceToken (note: singular)
       const drivers = await this.prisma.driverCopy.findMany({
         where: { driverId: { in: driverIds } },
-        select: { deviceTokens: true },
+        select: { deviceToken: true }, // fixed from deviceTokens
       });
 
       // Flatten all tokens
-      const allTokens = drivers.flatMap(d => d.deviceTokens || []);
+      const allTokens = drivers.flatMap(d => d.deviceToken || []);
 
       // Send push to all tokens
       await FirebaseService.sendToDevices(allTokens, title, summery, dataPayload);
@@ -344,6 +348,75 @@ async createNotification(body: {
     notification,
   };
 }
+
+
+
+// async createNotification(body: {
+//   title: string;
+//   summery: string;
+//   content: string;
+//   type: 'general' | 'targeted';
+//   driverIds?: string[];
+// }) {
+//   const { title, summery, content, type, driverIds } = body;
+
+//   if (!title || !summery || !content || !type) {
+//     throw new BadRequestException('Missing required fields');
+//   }
+
+//   if (type === 'targeted' && (!driverIds || !Array.isArray(driverIds) || driverIds.length === 0)) {
+//     throw new BadRequestException('Driver IDs are required for targeted notifications');
+//   }
+
+//   // Create notification record
+//   const notification = await this.prisma.notification.create({
+//     data: {
+//       title,
+//       summery,
+//       content,
+//       type,
+//       driverIds: type === 'targeted' ? driverIds : null,
+//       deletedDriverIds: type === 'general' ? [] : null,
+//     },
+//   });
+
+//   // Prepare push payload
+//   const dataPayload: Record<string, string> = {
+//     title,
+//     summery,
+//     content,
+//     screen: 'notification', // optional for app navigation
+//     notificationId: notification.id,
+//   };
+
+//   try {
+//     if (type === 'general') {
+//       // Send to topic 'all-drivers'
+//       await FirebaseService.sendToTopic('all-drivers', title, summery, dataPayload);
+//     } else if (type === 'targeted') {
+//       // Fetch drivers' deviceTokens
+//       const drivers = await this.prisma.driverCopy.findMany({
+//         where: { driverId: { in: driverIds } },
+//         select: { deviceTokens: true },
+//       });
+
+//       // Flatten all tokens
+//       const allTokens = drivers.flatMap(d => d.deviceTokens || []);
+
+//       // Send push to all tokens
+//       await FirebaseService.sendToDevices(allTokens, title, summery, dataPayload);
+//     }
+//   } catch (error) {
+//     console.error('Failed to send push notification', error);
+//     // optional: continue without failing DB creation
+//   }
+
+//   return {
+//     ok: true,
+//     message: 'Notification created and push sent successfully',
+//     notification,
+//   };
+// }
 
 
 

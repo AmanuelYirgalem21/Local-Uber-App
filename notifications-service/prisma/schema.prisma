@@ -5,14 +5,15 @@
 // Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
 
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider = "prisma-client-js"
+  // output   = "../generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
 
 
 
@@ -60,6 +61,8 @@ model DriverCopy {
   driverId    String
   deviceToken String[]
   phoneNumber String
+  fullName    String      @db.VarChar(100)
+
   status      DriverStatus
 }
 
@@ -75,3 +78,4 @@ model Notification {
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 }
+ 

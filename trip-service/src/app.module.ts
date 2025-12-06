@@ -9,7 +9,7 @@ import { JwtStrategy } from 'src/common/strategies/jwt.strategy';
 import { RabbitMQModule } from './common/rabbitmq/rabbitmq.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { EarningsModule } from './earnings/earnings.module';
-import { AdminPrivilegesModule } from './admin-privileges/admin-privileges.module';
+// import { AdminPrivilegesModule } from './admin-privileges/admin-privileges.module';
 import { RatesModule } from './rates/rates.module';
 
 
@@ -28,7 +28,6 @@ import { RatesModule } from './rates/rates.module';
     FaresModule,
     RabbitMQModule,
     EarningsModule,
-    AdminPrivilegesModule,
     RatesModule,
   ],
   providers: [JwtStrategy],
